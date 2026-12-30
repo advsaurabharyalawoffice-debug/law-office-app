@@ -910,7 +910,8 @@ const REGISTERS = [
       {key:'engagedFor', label:'Engaged For', type:'text'},
       {key:'stage', label:'Stage', type:'select', options:['Filing','Pleadings','Miscellaneous Appearances','Arguments','Evidence','Final Arguments','Disposed']},
       {key:'nextDate', label:'Next Hearing Date', type:'date'},
-      {key:'proceedings', label:'Proceedings', type:'proceedings'}
+      {key:'proceedings', label:'Proceedings', type:'proceedings'},
+      {key:'caseFile', label:'Case File', type:'folder'}
     ]
   },
   { key:'filings', label:'Case Filing Register', idPrefix:null,
@@ -966,7 +967,10 @@ const REGISTERS = [
       {key:'dispatchDate', label:'Date of Dispatch', type:'date'},
       {key:'courierNo', label:'Postal / Courier No.', type:'text'},
       {key:'status', label:'Status', type:'select', options:['Under Drafting','Dispatched','Delivered','Replied']},
-      {key:'remarks', label:'Remarks (delivery status and date, reply received)', type:'text'}
+      {key:'deliveredOn', label:'Date of Delivery', type:'date'},
+      {key:'repliedOn', label:'Date of Receiving Reply', type:'date'},
+      {key:'remarks', label:'Remarks', type:'text'},
+      {key:'noticeFolder', label:'Notice File', type:'folder'}
     ]
   },
   { key:'appointments', label:'Appointment Register', idPrefix:null,
@@ -1068,6 +1072,11 @@ function workItems(data, withAppointments) {
   return out;
 }
 
+function isLinkCol(c){ return c.type==='proceedings' || c.type==='folder'; } // shown, but not typed in
+function folderUrl(reg, row){ // Google Drive folder of a case, or the one folder for all legal notices
+  const u = reg==='cases' ? row.caseFile : (googleInfo.folders||{}).notices;
+  return /^https:\/\/drive\.google\.com\//.test(u||'') ? u : '';
+}
 function regDef(key){ return REGISTERS.find(r=>r.key===key); }
 
 /* Calendar sources: which registers/fields feed the master diary */
@@ -1353,6 +1362,7 @@ function cellValueHtml(row, col){
   if(col.type==='date'){ return v?fmtDate(v):'<span class="muted">—</span>'; }
   if(col.type==='url'){ return v?`<a class="drive-link" href="${escapeHtml(v)}" target="_blank">Open ↗</a>`:'<span class="muted">—</span>'; }
   if(col.type==='select'){ return v?`<span class="status-pill ${statusPillClass(v)}">${escapeHtml(v)}</span>`:'<span class="muted">—</span>'; }
+  if(col.type==='folder'){ const u=folderUrl(col.key==='caseFile'?'cases':'notices', row); return u?`<a class="drive-link" href="${escapeHtml(u)}" target="_blank" rel="noopener">📁 Open folder</a>`:'<span class="muted">Being prepared</span>'; }
   if(col.type==='proceedings'){
     const list = Array.isArray(v) ? v : [];
     const label = list.length ? `📅 Proceedings (${list.length})` : '📅 Add proceeding';
@@ -1467,9 +1477,10 @@ function openRecord(reg, id){
   const one=def.label.replace(/ (Register|Master)$/,'').replace(/^Tasks$/,'Task');
   document.getElementById('record-title').textContent = row ? recordTitle(reg,row) : 'Add '+one.toLowerCase();
   document.getElementById('record-sub').textContent = row ? [one, def.idPrefix?row.id:row.refNo].filter(Boolean).join(' · ') : (reg==='appointments' ? 'It will also appear in Google Tasks, in the Appointments list.' : reg==='tasks' ? 'It will also appear in Google Tasks.' : '');
-  const cols=def.columns.filter(c=>c.type!=='proceedings');
+  const cols=def.columns.filter(c=>!isLinkCol(c));
   document.getElementById('record-fields').innerHTML = cols.map(c=>`<div><label for="rec-${c.key}">${escapeHtml(c.label)}${c.required?' *':''}</label>${fieldInputHtml('rec-'+c.key, c, row?row[c.key]:undefined)}</div>`).join('');
   const links=[];
+  if((reg==='cases'||reg==='notices') && row && folderUrl(reg,row)) links.push(`<a class="btn btn-primary" target="_blank" rel="noopener" href="${escapeHtml(folderUrl(reg,row))}">📁 ${reg==='cases'?'Open case file':'Open Legal Notice folder'}</a>`);
   if(reg==='cases' && row){
     const cl=getClient(row.clientId); if(cl) links.push(`<button class="btn btn-ghost" data-open="clients|${escapeHtml(cl.id)}">Client: ${escapeHtml(cl.name)}${cl.phone?' · '+escapeHtml(cl.phone):''}</button>`);
     DB.pf.filter(p=>p.caseId===row.id).forEach(p=>links.push(`<button class="btn btn-ghost" data-open="pf|${escapeHtml(p.id)}">PF: ${escapeHtml(p.summoningFor)}${p.filingDate?' ✓':''}</button>`));
@@ -1477,6 +1488,11 @@ function openRecord(reg, id){
   if(reg==='clients' && row) DB.cases.filter(c=>c.clientId===row.id).forEach(c=>links.push(`<button class="btn btn-ghost" data-open="cases|${escapeHtml(c.id)}">${escapeHtml(c.id)} — ${escapeHtml(c.title)}</button>`));
   if(reg==='drafts' && row && /^https:\/\//.test(row.driveLink||'')) links.push(`<a class="btn btn-ghost" target="_blank" rel="noopener" href="${escapeHtml(row.driveLink)}">Open document</a>`);
   document.getElementById('record-extra').innerHTML = links.join(' ');
+  if(reg==='notices'){
+    const st=document.getElementById('rec-status'), box=k=>document.getElementById('rec-'+k).parentElement;
+    const show=()=>{ box('deliveredOn').style.display=['Delivered','Replied'].includes(st.value)?'':'none'; box('repliedOn').style.display=st.value==='Replied'?'':'none'; };
+    st.addEventListener('change',show); show();
+  }
   if(reg==='filings'){
     const st=document.getElementById('rec-status'), no=document.getElementById('rec-caseNo').parentElement;
     const show=()=>{ no.style.display=st.value==='Approved'?'':'none'; }; st.addEventListener('change',show); show();
@@ -1541,10 +1557,19 @@ function caseFromFiling(row, before){
 }
 async function saveRecord(){
   if(!openedRecord) return;
-  const {reg,id}=openedRecord, def=regDef(reg), cols=def.columns.filter(c=>c.type!=='proceedings'), vals={};
+  const {reg,id}=openedRecord, def=regDef(reg), cols=def.columns.filter(c=>!isLinkCol(c)), vals={};
   cols.forEach(c=>{ vals[c.key]=document.getElementById('rec-'+c.key).value.trim(); });
   const missing=cols.filter(c=>c.required && !vals[c.key]).map(c=>c.label);
   if(missing.length){ document.getElementById('record-err').textContent='Please fill: '+missing.join(', '); return; }
+  if(reg==='notices'){
+    const st=vals.status, need=[];
+    if(!['Delivered','Replied'].includes(st)) vals.deliveredOn='';
+    if(st!=='Replied') vals.repliedOn='';
+    if(['Delivered','Replied'].includes(st) && !vals.dispatchDate) need.push('Date of Dispatch');
+    if(st==='Delivered' && !vals.deliveredOn) need.push('Date of Delivery');
+    if(st==='Replied' && !vals.repliedOn) need.push('Date of Receiving Reply');
+    if(need.length){ document.getElementById('record-err').textContent='Please fill: '+need.join(', '); return; }
+  }
   if(reg==='filings' && vals.status==='Approved' && !vals.caseNo){ document.getElementById('record-err').textContent='Approved: please enter the Case No.'; return; }
   let filing=null; // set when a case was just made or linked
   if(id){
@@ -1602,7 +1627,7 @@ function renderDashboardSearch(){
       const cl=getClient(row.clientId), cs=getCase(row.caseId);
       const plist=Array.isArray(row.proceedings)?row.proceedings:[];
       const dates=def.columns.filter(c=>c.type==='date'&&row[c.key]).map(c=>fmtDate(row[c.key]));
-      const hay=[row.id,row.refNo,...def.columns.filter(c=>c.type!=='proceedings').map(c=>row[c.key]),...dates,cl&&cl.name,cs&&cs.title,...plist.map(p=>`${p.date||''} ${p.by||''} ${p.text||''}`)].join(' ').toLowerCase();
+      const hay=[row.id,row.refNo,...def.columns.filter(c=>!isLinkCol(c)).map(c=>row[c.key]),...dates,cl&&cl.name,cs&&cs.title,...plist.map(p=>`${p.date||''} ${p.by||''} ${p.text||''}`)].join(' ').toLowerCase();
       if(!hay.includes(q)) return;
       const latest=plist.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
       results.push({open:k+'|'+row.id, type:def.label.replace(/ (Register|Master)$/,'').replace(/^Tasks$/,'Task'), title:recordTitle(k,row),
