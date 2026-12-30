@@ -173,6 +173,26 @@
     .nav{ gap:12px; }
   }
 
+  .dash-grid{ grid-template-columns:1fr; }
+  .dash-scroll{ max-height:440px; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .day-head{ font-weight:700; color:var(--maroon-dark); margin-bottom:8px; }
+  .day-group h4{ margin:12px 0 4px; font-size:13px; color:var(--maroon); }
+  .day-item{ display:flex; gap:10px; align-items:flex-start; background:#fff; border:1px solid var(--grey-line); border-radius:6px; padding:10px 12px; margin-bottom:6px; font-size:13px; line-height:1.45; }
+  .day-text{ min-width:0; overflow-wrap:anywhere; }
+  .task-card{ display:flex; gap:12px; justify-content:space-between; align-items:center; flex-wrap:wrap; border:1px solid var(--grey-line); border-radius:8px; background:#fff; padding:12px 14px; margin-bottom:8px; font-size:14px; line-height:1.45; }
+  .task-main{ flex:1 1 260px; min-width:0; overflow-wrap:anywhere; }
+  .task-remarks{ font-size:13px; color:var(--maroon-dark); }
+  .task-card.is-done{ background:#FAFAFA; } .task-card.is-done strong{ font-weight:500; color:var(--text-muted); }
+  .task-buttons{ display:flex; gap:8px; } .task-buttons .btn{ min-height:40px; }
+  .proc-head{ margin:18px 0 8px; font-size:16px; color:var(--maroon); }
+  .proc-item{ border-top:1px solid var(--grey-line); padding:10px 0; font-size:13px; line-height:1.5; }
+  .proc-text{ white-space:pre-wrap; overflow-wrap:anywhere; } .proc-actions{ display:flex; gap:8px; justify-content:flex-end; margin-top:4px; }
+  .record-box textarea{ width:100%; box-sizing:border-box; font:16px 'Inter',sans-serif; padding:9px 11px; border:1px solid var(--grey-line); border-radius:6px; resize:vertical; }
+  .staff-tabs{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  #staff-log-search{ width:100%; box-sizing:border-box; font:16px 'Inter',sans-serif; padding:10px 12px; border:1px solid var(--grey-line); border-radius:6px; margin-bottom:8px; }
+  .log-item{ border-bottom:1px solid var(--grey-line); padding:9px 0; font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+  .log-when{ font-size:12px; color:var(--text-muted); }
+  .log-act{ font-weight:700; } .log-act.deleted{ color:var(--danger); } .log-act.added{ color:#1E6B3A; }
   .openable{ cursor:pointer; }
   .openable:hover, .openable:focus-visible{ background:var(--pink-tint); }
   .open-hint{ margin-left:auto; font-size:11px; font-weight:700; color:var(--maroon); white-space:nowrap; }
@@ -236,7 +256,7 @@
   </div>
 
   <div id="staff-admin-modal" class="modal-overlay" style="display:none;">
-    <div class="modal-box" style="max-width:480px;">
+    <div class="modal-box" style="max-width:760px;">
       <h2>Staff Access</h2>
       <p class="sub" id="staff-admin-sub">Enter the admin password to manage staff PINs.</p>
       <div id="staff-admin-login">
@@ -248,15 +268,18 @@
         </div>
       </div>
       <div id="staff-admin-panel" style="display:none;">
+        <div class="staff-tabs" role="tablist"><button class="chip active" data-stafftab="pins">Staff and PINs</button><button class="chip" data-stafftab="logins">Login history</button><button class="chip" data-stafftab="log">Activity log</button></div>
+        <div id="stafftab-log" style="display:none;"><input type="search" id="staff-log-search" placeholder="Search by staff, client, case or register" autocomplete="off"><div id="staff-log-list"></div></div>
+        <div id="stafftab-logins" style="display:none;"><div id="staff-audit-list"></div></div>
+        <div id="stafftab-pins">
         <div id="staff-list"></div>
-        <div style="margin-top:14px;"><button class="btn btn-ghost" id="staff-audit-btn">View Login Activity</button></div>
-        <div id="staff-audit-list"></div>
         <div class="staff-add-row">
           <input type="text" id="staff-new-name" placeholder="Staff name">
           <input type="text" id="staff-new-pin" placeholder="PIN (4+ digits)" inputmode="numeric">
           <button class="btn btn-primary" id="staff-add-btn">+ Add</button>
         </div>
         <div class="err" id="staff-add-err"></div>
+        </div>
         <div class="modal-actions" style="margin-top:14px;"><button class="btn btn-ghost" id="staff-admin-close2">Close</button></div>
       </div>
     </div>
@@ -268,29 +291,12 @@
       <p class="sub" id="record-sub"></p>
       <div id="record-extra"></div>
       <div class="form-grid" id="record-fields"></div>
+      <div id="record-proceedings"></div>
       <div class="err" id="record-err"></div>
       <div class="modal-actions record-actions">
         <button class="btn btn-ghost" id="record-delete" style="margin-right:auto;">Delete</button>
         <button class="btn btn-ghost" id="record-close">Close</button>
         <button class="btn btn-primary" id="record-save">Save</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="proceedings-modal" class="modal-overlay" style="display:none;">
-    <div class="modal-box" style="max-width:560px;">
-      <h2 id="proceedings-modal-title">Proceedings</h2>
-      <p class="sub" id="proceedings-modal-sub">One entry per date — any staff member attending on that date can add what happened.</p>
-      <div id="proceedings-list" style="max-height:260px;overflow-y:auto;margin-bottom:14px;"></div>
-      <div class="form-grid" style="margin-bottom:8px;">
-        <div><label>Date</label><input type="date" id="proceeding-new-date"></div>
-        <div><label>Written By</label><input type="text" id="proceeding-new-by" placeholder="Staff name"></div>
-        <div style="grid-column:1/-1;"><label>Proceeding</label><input type="text" id="proceeding-new-text" placeholder="What happened on this date"></div>
-      </div>
-      <div class="err" id="proceeding-add-err"></div>
-      <div class="modal-actions" style="position:sticky;bottom:0;background:#fff;padding:12px 0 0;box-shadow:0 -8px 10px -6px rgba(0,0,0,0.15);">
-        <button class="btn btn-ghost" id="proceedings-modal-close">Close</button>
-        <button class="btn btn-primary" id="proceeding-add-btn">+ Add entry</button>
       </div>
     </div>
   </div>
@@ -315,9 +321,8 @@
       <div class="calendar-grid" id="cal-grid"></div>
       <div class="agenda" id="cal-agenda"></div>
       <div class="dash-grid">
-        <div class="dash-panel"><h3>📋 Today's Cases</h3><div class="dash-list" id="dashboard-today-cases"></div></div>
-        <div class="dash-panel"><h3>⏰ Upcoming Deadlines</h3><div class="dash-list" id="dashboard-deadlines"></div></div>
-        <div class="dash-panel"><h3>📅 Latest Case Proceedings</h3><div class="dash-list" id="dashboard-case-remarks"></div></div>
+        <div class="dash-panel"><h3>⏰ Upcoming Deadlines</h3><div class="dash-list dash-scroll" id="dashboard-deadlines"></div></div>
+        <div class="dash-panel"><h3>📅 Latest Case Proceedings</h3><div class="dash-list dash-scroll" id="dashboard-case-remarks"></div></div>
       </div>
       <div class="export-line"><button class="btn btn-ghost" id="export-all-ics">⤓ Export full diary (.ics)</button></div>
 
@@ -328,7 +333,7 @@
         </button>
         <button class="tile" data-goto="registers">
           <div class="tile-icon">📁</div><h3>Office Registers</h3>
-          <p>Client & Case Master, Drafting, Certified Copy, PF, Legal Notice, Bank Panel, Appointments, Tasks.</p>
+          <p>Client & Case Master, Case Filing, Drafting, Certified Copy, PF, Legal Notice, Bank Panel, Appointments, Tasks.</p>
         </button>
       </div>
     </div>
@@ -353,19 +358,14 @@
     <div id="view-tasklist" style="display:none;">
       <a class="back-link" data-goto="dashboard">← Back to dashboard</a>
       <h2 class="section-title">Task List <span class="tag" id="tasklist-count-tag"></span></h2>
-      <div class="note-box">Your tasks, plus every deadline from Drafting, Certified Copy, PF, Legal Notice and Bank Panel. Tap a row to open it.</div>
+      <div class="note-box">Your tasks, plus every deadline from Drafting, Certified Copy, PF, Legal Notice and Bank Panel. Tap one to open or change it.</div>
       <div style="margin-bottom:12px;"><button class="btn btn-primary" id="add-task-btn">+ Add task</button></div>
       <div class="toolbar">
         <input type="text" id="tasklist-search" class="remarks-input" style="max-width:300px;" placeholder="🔍 Search by task, assigned to, status...">
       </div>
       <div class="toolbar" id="tasklist-status-filter"></div>
       <div class="export-bar"><button class="btn btn-ghost" id="ics-export-tasklist">⤓ Export .ics</button></div>
-      <div class="panel-box">
-        <table>
-          <thead><tr><th>Deadline</th><th>Days Left</th><th>Task</th><th>Assigned To</th><th>Status</th><th>Remarks</th><th></th></tr></thead>
-          <tbody id="tasklist-tbody"></tbody>
-        </table>
-      </div>
+      <div id="tasklist-cards"></div>
     </div>
 
     <div id="view-registers" style="display:none;">
@@ -406,7 +406,7 @@
 /* ============================================================
    DATA MODEL
    ============================================================ */
-const DB = { clients:[], cases:[], drafts:[], certifiedCopies:[], pf:[], notices:[], appointments:[], tasks:[], bankPanel:[], counters:{} };
+const DB = { clients:[], cases:[], filings:[], drafts:[], certifiedCopies:[], pf:[], notices:[], appointments:[], tasks:[], bankPanel:[], counters:{} };
 
 function addDays(n){ const d=new Date(); d.setDate(d.getDate()+n); return localIso(d); }
 function localIso(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
@@ -558,6 +558,12 @@ async function sendChanges(){
   if(sentAny) requestGoogleSync(2500);
 }
 let googleTimer = null;
+async function autoGoogleSync(){
+  if(!backendReady || document.hidden || !staffSession || isEditing() || saveFailed || pendingSave) return;
+  try{ const r=await callBackend('syncNow',{pin:staffSession.pin, auto:true}); if(r.ok){ googleInfo=r.google||{}; updateSyncBar(); await checkBackendRemoteUpdates(); } }catch(e){}
+}
+setInterval(autoGoogleSync, 45000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) autoGoogleSync(); });
 function requestGoogleSync(delay){ clearTimeout(googleTimer); googleTimer=setTimeout(syncGoogleNow, delay); }
 async function syncGoogleNow(){
   if(!staffSession) return;
@@ -572,10 +578,7 @@ async function backendLoadDB(){
     applyPatch(DB, left); pendingSave={patch:left, sent:clone(DB)};
   }
 }
-function isEditing(){
-  const f=document.getElementById('reg-form-wrap'), a=document.activeElement;
-  return !!(f && f.innerHTML) || document.getElementById('proceedings-modal').style.display==='flex' || !!openedRecord || !!(a && a.classList && a.classList.contains('task-remarks-input'));
-}
+function isEditing(){ return !!openedRecord; }
 function handleSyncError(e){
   if(e.message==='unauthorized'){
     clearStaffSession(); backendReady=false; updateSyncBar();
@@ -606,6 +609,7 @@ async function startBackendSync(){
     rerenderCurrentView();
     if(!window.__backendSyncTimer) window.__backendSyncTimer=setInterval(checkBackendRemoteUpdates, 6000);
     if(pendingSave) persistDB().then(rerenderCurrentView);
+    autoGoogleSync();
   }catch(e){ if(!handleSyncError(e)) updateSyncBar('error'); }
 }
 addEventListener('beforeunload', e=>{ if(pendingSave) e.preventDefault(); });
@@ -619,7 +623,7 @@ function updateSyncBar(state){
   if(state==='connecting'){ bar.innerHTML = `Connecting…`; return; }
   if(state==='error'){ bar.innerHTML = `Couldn't reach the server. <button class="btn btn-primary" id="sync-retry-btn">Retry</button>`; }
   else if(backendReady){
-    const g = googleInfo.error ? '⚠️ Google Calendar/Tasks not updating' : googleInfo.at ? 'Google updated '+escapeHtml(googleInfo.at) : 'Google not set up yet';
+    const g = googleInfo.error ? '⚠️ Google not updating: '+escapeHtml(String(googleInfo.error).slice(0,140)) : googleInfo.at ? 'Google updated '+escapeHtml(googleInfo.at) : 'Google not set up yet';
     bar.innerHTML = saveFailed
       ? `<strong>⚠️ NOT SAVED ONLINE. Keep the app open and check your internet.</strong> <button class="btn btn-primary" id="save-retry-btn">Try again</button>`
       : `<span>✅ Saved online · signed in as ${escapeHtml(staffSession.name||'')}</span><span>📅 ${g}</span> <button class="btn btn-ghost" id="google-sync-btn">Update Google now</button> <button class="btn btn-ghost" id="sync-switch-btn">Switch PIN</button>`;
@@ -642,7 +646,7 @@ function openStaffAdminModal(){
   document.getElementById('staff-admin-pass-input').value='';
   document.getElementById('staff-admin-err').textContent='';
 }
-function closeStaffAdminModal(){ document.getElementById('staff-admin-modal').style.display='none'; }
+function closeStaffAdminModal(){ showStaffTab('pins'); document.getElementById('staff-admin-modal').style.display='none'; }
 async function staffAdminLogin(){
   const pass = document.getElementById('staff-admin-pass-input').value;
   const errEl = document.getElementById('staff-admin-err');
@@ -676,6 +680,29 @@ async function refreshStaffList(){
       });
     });
   }catch(e){ listEl.innerHTML = 'Could not reach the server.'; }
+}
+function showStaffTab(tab){
+  document.querySelectorAll('[data-stafftab]').forEach(b=>b.classList.toggle('active', b.dataset.stafftab===tab));
+  ['pins','logins','log'].forEach(k=>{ document.getElementById('stafftab-'+k).style.display=k===tab?'':'none'; });
+  if(tab==='logins') refreshStaffAudit();
+  if(tab==='log') refreshActivityLog();
+}
+/* ---------- Activity log: who added, changed or deleted what, and when ---------- */
+let activityLog = [];
+async function refreshActivityLog(){
+  const el=document.getElementById('staff-log-list'); el.innerHTML='<div class="muted" style="padding:8px 0;">Loading…</div>';
+  try{ const r=await callBackend('adminGetLog',{password:staffAdminPassword}); if(!r.ok) throw new Error(r.error); activityLog=r.log||[]; renderActivityLog(); }
+  catch(e){ el.innerHTML='<div class="err">'+(e.message==='Unknown action'?'The office server needs the latest update.':'The log could not be loaded. Check your internet.')+'</div>'; }
+}
+function logText(e){
+  const def=REGISTERS.find(r=>r.key===e.reg), show=(c,v)=>{ if(!v) return 'empty'; if(c&&c.type==='date') return fmtDate(v); if(c&&c.type==='clientRef'){ const x=getClient(v); return x?x.name:v; } if(c&&c.type==='caseRef'){ const x=getCase(v); return x?x.title:v; } return v; };
+  const lines=(e.what||[]).map(w=>{ const c=def&&def.columns.find(x=>x.key===w.f); return w.f==='proceedings' ? (w.from&&w.to?`Proceeding changed: ${w.from} → ${w.to}`:w.to?`Proceeding added: ${w.to}`:`Proceeding deleted: ${w.from}`) : `${c?c.label:w.f}: ${show(c,w.from)} → ${show(c,w.to)}`; });
+  return {reg:def?def.label:e.reg==='staff'?'Staff PIN':e.reg, lines, when:new Date(e.at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true})};
+}
+function renderActivityLog(){
+  const q=document.getElementById('staff-log-search').value.trim().toLowerCase(), el=document.getElementById('staff-log-list');
+  const rows=activityLog.map(e=>({e,t:logText(e)})).filter(({e,t})=>!q||[e.by,e.act,e.name,t.reg,t.when,...t.lines].join(' ').toLowerCase().includes(q));
+  el.innerHTML=rows.length?rows.slice(0,300).map(({e,t})=>`<div class="log-item"><div class="log-when">${escapeHtml(t.when)} · <strong>${escapeHtml(e.by)}</strong></div><div><span class="log-act ${e.act.toLowerCase()}">${escapeHtml(e.act)}</span> ${escapeHtml(t.reg)}: <strong>${escapeHtml(e.name||'Entry')}</strong></div>${t.lines.map(l=>`<div class="muted">${escapeHtml(l)}</div>`).join('')}</div>`).join(''):`<div class="muted" style="padding:8px 0;">${q?'Nothing matches your search.':'Nothing recorded yet. Changes appear here from now on.'}</div>`;
 }
 async function refreshStaffAudit(){
   const el=document.getElementById('staff-audit-list'); el.innerHTML='<div class="muted" style="padding:8px 0;">Loading login activity…</div>';
@@ -738,7 +765,7 @@ function migrateDB(){
 }
 function mergeIntoDB(parsed){
   if(!parsed || typeof parsed!=='object') return false;
-  const keys = ['clients','cases','drafts','certifiedCopies','pf','notices','appointments','tasks','bankPanel','counters'];
+  const keys = ['clients','cases','filings','drafts','certifiedCopies','pf','notices','appointments','tasks','bankPanel','counters'];
   keys.forEach(k=>{ if(parsed[k]!==undefined) DB[k]=Array.isArray(parsed[k]) ? parsed[k] : (k==='counters' ? parsed[k] : DB[k]); });
   migrateDB();
   return keys.some(k=>parsed[k]!==undefined);
@@ -816,11 +843,13 @@ async function deleteRow(regKey, rowId){
     const linkedCases = DB.cases.filter(c=>c.clientId===rowId);
     const linkedDrafts = DB.drafts.filter(d=>d.clientId===rowId);
     const linkedNotices = DB.notices.filter(n=>n.clientId===rowId);
-    if(linkedCases.length || linkedDrafts.length || linkedNotices.length){
+    const linkedFilings = DB.filings.filter(f=>f.clientId===rowId);
+    if(linkedCases.length || linkedDrafts.length || linkedNotices.length || linkedFilings.length){
       let msg = 'This client still has linked records:\n';
       if(linkedCases.length) msg += 'Cases: '+linkedCases.map(c=>c.id).join(', ')+'\n';
       if(linkedDrafts.length) msg += 'Drafting entries: '+linkedDrafts.length+'\n';
       if(linkedNotices.length) msg += 'Legal notices: '+linkedNotices.map(n=>n.refNo).join(', ')+'\n';
+      if(linkedFilings.length) msg += 'Case filings: '+linkedFilings.map(f=>f.efilingNo).join(', ')+'\n';
       msg += 'Delete or reassign those first.';
       alert(msg); return;
     }
@@ -830,7 +859,7 @@ async function deleteRow(regKey, rowId){
     DB.pf.forEach(d=>{ if(d.caseId===rowId) dependents.push('PF: '+d.summoningFor); });
     if(dependents.length){ alert('This case has linked entries elsewhere:\n'+dependents.join('\n')+'\nDelete those first.'); return; }
   }
-  if(!(await checkDeletePassword())) return;
+  if(regKey!=='tasks' && regKey!=='appointments' && !(await checkDeletePassword())) return;
   if(!confirm('Delete this entry? This cannot be undone.')) return;
   DB[regKey] = DB[regKey].filter(r=>r.id!==rowId);
   persistDB();
@@ -840,7 +869,7 @@ function fmtDate(iso){ if(!iso) return ''; const d=new Date(iso+'T00:00:00'); re
 function fmtTime(t){ const [h,m]=t.split(':').map(Number); return `${h%12||12}:${String(m).padStart(2,'0')} ${h<12?'am':'pm'}`; }
 function daysRemaining(iso){ const today=new Date(); today.setHours(0,0,0,0); const t=new Date(iso+'T00:00:00'); return Math.round((t-today)/86400000); }
 function statusPillClass(s){
-  const map = {'Pending':'s-pending','In Progress':'s-progress','Completed':'s-completed','Filed':'s-filed','Drafted':'s-drafted','Dispatched':'s-dispatched','Delivered':'s-delivered','Replied':'s-replied','Done':'s-done'};
+  const map = {'Approved':'s-completed','Under Drafting':'s-drafted','Scheduled':'s-pending','Pending':'s-pending','In Progress':'s-progress','Completed':'s-completed','Filed':'s-filed','Drafted':'s-drafted','Dispatched':'s-dispatched','Delivered':'s-delivered','Replied':'s-replied','Done':'s-done'};
   return map[s] || 's-pending';
 }
 
@@ -879,9 +908,21 @@ const REGISTERS = [
       {key:'type', label:'Case Type', type:'text'},
       {key:'clientId', label:'Client', type:'clientRef', required:true},
       {key:'engagedFor', label:'Engaged For', type:'text'},
-      {key:'stage', label:'Stage', type:'select', options:['Filing','Pleadings','Miscellaneous Appearances','Arguments','Evidence','Final Arguments','Disposal']},
+      {key:'stage', label:'Stage', type:'select', options:['Filing','Pleadings','Miscellaneous Appearances','Arguments','Evidence','Final Arguments','Disposed']},
       {key:'nextDate', label:'Next Hearing Date', type:'date'},
       {key:'proceedings', label:'Proceedings', type:'proceedings'}
+    ]
+  },
+  { key:'filings', label:'Case Filing Register', idPrefix:null,
+    columns:[
+      {key:'clientId', label:'Client', type:'clientRef', required:true},
+      {key:'efilingNo', label:'E-filing No.', type:'text', required:true},
+      {key:'efiledOn', label:'E-filed On', type:'date'},
+      {key:'status', label:'Status', type:'select', options:['Pending','Approved']},
+      {key:'caseNo', label:'Case No.', type:'text'}
+    ],
+    extraColumns:[
+      {label:'Case Master Entry', render: row => { const c=getCase(row.caseId); return c?`<button type="button" class="btn btn-ghost" data-open="cases|${escapeHtml(c.id)}">${escapeHtml(c.id)}</button>`:'<span class="muted">—</span>'; }}
     ]
   },
   { key:'drafts', label:'Drafting Register', idPrefix:null,
@@ -889,8 +930,9 @@ const REGISTERS = [
       {key:'clientId', label:'Client', type:'clientRef', required:true},
       {key:'docType', label:'Document Type', type:'text', required:true},
       {key:'assignedTo', label:'Assigned To', type:'text'},
-      {key:'status', label:'Status', type:'select', options:['Pending','In Progress','Completed','Filed']},
+      {key:'status', label:'Status', type:'select', options:['Pending','In Progress','Completed']},
       {key:'deadline', label:'Drafting Deadline', type:'date'},
+      {key:'completedOn', label:'Date of Completion of Draft', type:'date'},
       {key:'driveLink', label:'Google Drive Link', type:'url'},
       {key:'remarks', label:'Remarks', type:'text'}
     ]
@@ -918,13 +960,13 @@ const REGISTERS = [
     autoField:{ key:'refNo', label:'Reference No.', generate: row => generateNoticeRefNo(row.clientId) },
     columns:[
       {key:'clientId', label:'Client', type:'clientRef', required:true},
-      {key:'caseId', label:'Case', type:'caseRef'},
       {key:'noticeType', label:'Notice Type', type:'text'},
       {key:'sentTo', label:'Sent To Whom', type:'text'},
       {key:'sendBy', label:'Deadline to Send Notice', type:'date'},
       {key:'dispatchDate', label:'Date of Dispatch', type:'date'},
       {key:'courierNo', label:'Postal / Courier No.', type:'text'},
-      {key:'status', label:'Status', type:'select', options:['Drafted','Dispatched','Delivered','Replied']}
+      {key:'status', label:'Status', type:'select', options:['Under Drafting','Dispatched','Delivered','Replied']},
+      {key:'remarks', label:'Remarks (delivery status and date, reply received)', type:'text'}
     ]
   },
   { key:'appointments', label:'Appointment Register', idPrefix:null,
@@ -934,6 +976,8 @@ const REGISTERS = [
       {key:'name', label:'Name', type:'text', required:true},
       {key:'purpose', label:'Purpose', type:'text'},
       {key:'withAdvocate', label:'With (Advocate)', type:'text'},
+      {key:'status', label:'Status', type:'select', options:['Scheduled','Done']},
+      {key:'doneOn', label:'Completed On', type:'date'},
       {key:'remarks', label:'Remarks', type:'text'}
     ]
   },
@@ -943,6 +987,7 @@ const REGISTERS = [
       {key:'assignedTo', label:'Assigned To', type:'text'},
       {key:'deadline', label:'Deadline', type:'date'},
       {key:'status', label:'Status', type:'select', options:['Pending','In Progress','Done']},
+      {key:'completedOn', label:'Date of Completion', type:'date'},
       {key:'remarks', label:'Remarks', type:'text'}
     ]
   },
@@ -959,6 +1004,7 @@ const REGISTERS = [
       {key:'inspectionDone', label:'Inspection Done', type:'select', options:['No','Yes']},
       {key:'inspectionDate', label:'Date of Inspection', type:'date'},
       {key:'reportBy', label:'Deadline to Submit Report', type:'date'},
+      {key:'submittedOn', label:'Date of Submission of Report', type:'date'},
       {key:'status', label:'Status', type:'select', options:['Pending','Done']}
     ]
   }
@@ -966,47 +1012,59 @@ const REGISTERS = [
 /* ---------- Work with deadlines (same block in the app and the office server) ----------
    Each register row with a deadline counts as a task. It is not copied into the
    Tasks register, so there is only one place to change it. */
-function workItems(data, today) {
+var DONE_RULES = { // which date and which status mean "finished" in each register
+  tasks:           { date: 'completedOn',  due: 'deadline',  done: ['Done'], open: 'Pending' },
+  drafts:          { date: 'completedOn',  due: 'deadline',  done: ['Completed'], open: 'Pending' },
+  certifiedCopies: { date: 'receivedDate', due: 'receiveBy' },
+  pf:              { date: 'filingDate',   due: 'fileBy' },
+  notices:         { date: 'dispatchDate', due: 'sendBy',    done: ['Dispatched', 'Delivered', 'Replied'], open: 'Under Drafting' },
+  bankPanel:       { date: 'submittedOn',  due: 'reportBy',  done: ['Done'], open: 'Pending' },
+  appointments:    { date: 'doneOn',       due: 'date',      done: ['Done'], open: 'Scheduled' }
+};
+function isDone(reg, r) {
+  var k = DONE_RULES[reg];
+  return !!r[k.date] || (!!k.done && k.done.indexOf(r.status) >= 0);
+}
+function setDone(reg, r, date) { // date = finished on that day, '' = open again
+  var k = DONE_RULES[reg];
+  r[k.date] = date;
+  if (k.done && date && k.done.indexOf(r.status) < 0) r.status = k.done[0];
+  if (k.done && !date) r.status = k.open;
+}
+function settleDone(reg, r, before, today) { // after a form is saved: keep status and date in step
+  var k = DONE_RULES[reg];
+  if (!k || !k.done) return;
+  var fin = k.done.indexOf(r.status) >= 0, was = !!before && k.done.indexOf(before.status) >= 0, had = (before && before[k.date]) || '';
+  if (r[k.date] && !had && !fin) r.status = k.done[0];
+  else if (fin && !r[k.date] && !(was && !had)) { if (was && had) r.status = k.open; else r[k.date] = today; }
+  else if (!fin && was) r[k.date] = '';
+  else if (!fin && r[k.date]) r.status = k.done[0];
+}
+function time12(t) {
+  var m = /^(\d{1,2}):(\d{2})/.exec(t || '');
+  return m ? (m[1] % 12 || 12) + ':' + m[2] + (m[1] < 12 ? ' am' : ' pm') : '';
+}
+function workItems(data, withAppointments) {
   var out = [], clients = {}, cases = {};
   (data.clients || []).forEach(function (c) { clients[c.id] = c.name; });
   (data.cases || []).forEach(function (c) { cases[c.id] = c.title; });
   function tail(s) { return s ? ' — ' + s : ''; }
-  function add(reg, r, x) {
-    x.reg = reg; x.row = r; x.key = reg === 'tasks' ? r.id : reg + ':' + r.id;
-    x.remarks = r.remarks || ''; x.assignedTo = r.assignedTo || '';
-    x.status = x.status || (x.done ? 'Done' : 'Pending');
-    out.push(x);
+  function add(reg, title) {
+    (data[reg] || []).forEach(function (r) {
+      var k = DONE_RULES[reg], due = r[k.due] || '';
+      if (!due && reg !== 'tasks') return;
+      var done = isDone(reg, r);
+      out.push({ reg: reg, row: r, key: reg === 'tasks' ? r.id : reg + ':' + r.id, title: title(r), due: due, done: done, doneOn: r[k.date] || '',
+        status: r.status || (done ? 'Done' : 'Pending'), assignedTo: r.assignedTo || '', remarks: r.remarks || '' });
+    });
   }
-  (data.tasks || []).forEach(function (r) {
-    add('tasks', r, { title: r.task || '', due: r.deadline || '', done: r.status === 'Done', status: r.status || 'Pending',
-      setDue: function (d) { r.deadline = d; }, setDone: function (on) { r.status = on ? 'Done' : 'Pending'; } });
-  });
-  (data.drafts || []).forEach(function (r) {
-    if (r.deadline) add('drafts', r, { title: 'Draft: ' + (r.docType || '') + tail(clients[r.clientId]), due: r.deadline,
-      done: r.status === 'Completed' || r.status === 'Filed', status: r.status || 'Pending',
-      setDue: function (d) { r.deadline = d; }, setDone: function (on) { r.status = on ? 'Completed' : 'Pending'; } });
-  });
-  (data.certifiedCopies || []).forEach(function (r) {
-    if (r.receiveBy) add('certifiedCopies', r, { title: 'Collect certified copy: ' + (r.docAppliedFor || ''), due: r.receiveBy, done: !!r.receivedDate,
-      setDue: function (d) { r.receiveBy = d; }, setDone: function (on) { r.receivedDate = on ? today : ''; } });
-  });
-  (data.pf || []).forEach(function (r) {
-    // Older entries have only a filing date: a coming one is treated as the deadline.
-    var due = r.fileBy || r.filingDate;
-    if (due) add('pf', r, { title: 'File PF: ' + (r.summoningFor || '') + tail(cases[r.caseId]), due: due,
-      done: !!r.filingDate && (r.fileBy ? r.filingDate <= today : r.filingDate < today),
-      setDue: function (d) { r.fileBy = d; }, setDone: function (on) { r.fileBy = due; r.filingDate = on ? today : ''; } });
-  });
-  (data.notices || []).forEach(function (r) {
-    if (r.sendBy) add('notices', r, { title: 'Send legal notice: ' + (r.sentTo || r.noticeType || r.refNo || '') + tail(clients[r.clientId]), due: r.sendBy,
-      done: !!r.dispatchDate || (!!r.status && r.status !== 'Drafted'), status: r.status || 'Drafted',
-      setDue: function (d) { r.sendBy = d; },
-      setDone: function (on) { r.status = on ? 'Dispatched' : 'Drafted'; r.dispatchDate = on ? (r.dispatchDate || today) : ''; } });
-  });
-  (data.bankPanel || []).forEach(function (r) {
-    if (r.reportBy) add('bankPanel', r, { title: 'Submit bank report: ' + [r.workType, r.bankName, r.partyName].filter(Boolean).join(', '), due: r.reportBy, done: r.status === 'Done',
-      setDue: function (d) { r.reportBy = d; }, setDone: function (on) { r.status = on ? 'Done' : 'Pending'; } });
-  });
+  add('tasks', function (r) { return r.task || ''; });
+  add('drafts', function (r) { return 'Draft: ' + (r.docType || '') + tail(clients[r.clientId]); });
+  add('certifiedCopies', function (r) { return 'Collect certified copy: ' + (r.docAppliedFor || ''); });
+  add('pf', function (r) { return 'File PF: ' + (r.summoningFor || '') + tail(cases[r.caseId]); });
+  add('notices', function (r) { return 'Send legal notice: ' + (r.sentTo || r.noticeType || r.refNo || '') + tail(clients[r.clientId]); });
+  add('bankPanel', function (r) { return 'Submit bank report: ' + [r.workType, r.bankName, r.partyName].filter(Boolean).join(', '); });
+  if (withAppointments) add('appointments', function (r) { return (r.time ? time12(r.time) + ' · ' : '') + (r.name || '') + tail(r.purpose); });
   return out;
 }
 
@@ -1066,7 +1124,7 @@ function allCalendarEvents(){
       if(dateVal){ events.push({date:dateVal, type:src.type, title:src.title(row), detail:src.detail(row), open:src.key+'|'+row.id}); }
     });
   });
-  workItems(DB, localIso(new Date())).forEach(w=>{ if(w.due) events.push({date:w.due, type:'deadline', title:(w.done?'✓ ':'')+(w.reg==='tasks'?'Task due: ':'')+w.title, detail:w.assignedTo?'Assigned: '+w.assignedTo:'', open:w.reg+'|'+w.row.id}); });
+  workItems(DB).forEach(w=>{ if(w.due) events.push({date:w.due, type:'deadline', title:(w.done?'✓ ':'')+(w.reg==='tasks'?'Task due: ':'')+w.title, detail:w.assignedTo?'Assigned: '+w.assignedTo:'', open:w.reg+'|'+w.row.id}); });
   return events;
 }
 function eventsOnDate(iso){ return allCalendarEvents().filter(e=>e.date===iso); }
@@ -1077,18 +1135,15 @@ let selectedDate = localIso(new Date());
 function dashboardEmpty(text){ return `<div class="muted" style="padding:10px 0;">${escapeHtml(text)}</div>`; }
 function renderDashboardPanels(){
   const today=localIso(new Date());
-  const cases=DB.cases.filter(c=>c.nextDate===today).sort((a,b)=>(a.title||'').localeCompare(b.title||''));
   // Unfinished work from the registers. Overdue items stay until they are done.
-  const deadlineRows=workItems(DB,today).filter(w=>w.reg!=='tasks' && !w.done).sort((a,b)=>a.due.localeCompare(b.due));
-  const appts=DB.appointments.filter(a=>a.date>=today).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+  const deadlineRows=workItems(DB).filter(w=>w.reg!=='tasks' && !w.done).sort((a,b)=>a.due.localeCompare(b.due));
+  const appts=DB.appointments.filter(a=>a.date>=today && !isDone('appointments',a)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
   document.getElementById('dashboard-appointments').innerHTML=appts.length?appts.slice(0,10).map(a=>`<div class="dash-item openable" role="button" tabindex="0" data-open="appointments|${escapeHtml(a.id)}"><div class="deadline">${a.date===today?'Today':escapeHtml(fmtDate(a.date))}${a.time?', '+escapeHtml(fmtTime(a.time)):''}</div><strong>${escapeHtml(a.name)}</strong>${a.purpose?' · '+escapeHtml(a.purpose):''}<div class="remarks">${escapeHtml([a.withAdvocate?'With '+a.withAdvocate:'',a.remarks].filter(Boolean).join(' · '))}</div></div>`).join('')+(appts.length>10?`<div class="muted" style="padding:8px 0;">${appts.length-10} more in Registers → Appointment Register</div>`:''):dashboardEmpty('No upcoming appointments.');
-  function latestProceeding(c){ const list=Array.isArray(c.proceedings)?c.proceedings:[]; return list.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0]; }
-  const withProceedings=DB.cases.filter(c=>Array.isArray(c.proceedings)&&c.proceedings.length).sort((a,b)=>{ const la=latestProceeding(a), lb=latestProceeding(b); return ((lb&&lb.date)||'').localeCompare((la&&la.date)||''); }).slice(0,12);
-  document.getElementById('dashboard-today-cases').innerHTML=cases.length?cases.map(c=>{ const lp=latestProceeding(c); return `<div class="dash-item openable" role="button" tabindex="0" data-open="cases|${escapeHtml(c.id)}"><strong>${escapeHtml(c.id)} — ${escapeHtml(c.title)}</strong><div class="meta">${escapeHtml(c.court||'')} ${c.roomNo?'· Room '+escapeHtml(c.roomNo):''}</div><div class="remarks">${lp?escapeHtml(fmtDate(lp.date)+': '+lp.text):'No proceedings recorded yet'}</div><div style="margin-top:4px;"><button type="button" class="btn-ghost" style="padding:3px 9px;font-size:11px;color:var(--maroon);border:1px solid var(--maroon-soft);border-radius:5px;background:none;cursor:pointer;" onclick="openProceedingsModal('${c.id}')">📅 Proceedings</button></div></div>`; }).join(''):dashboardEmpty('No hearings scheduled today.');
   document.getElementById('dashboard-deadlines').innerHTML=deadlineRows.length?deadlineRows.map(w=>{ const n=daysRemaining(w.due); return `<div class="dash-item openable" role="button" tabindex="0" data-open="${w.reg}|${escapeHtml(w.row.id)}"><div class="deadline"${n<0?' style="color:var(--danger)"':''}>${escapeHtml(fmtDate(w.due))} · ${n<0?Math.abs(n)+'d overdue':n===0?'Due today':n+'d left'}</div><strong>${escapeHtml(w.title)}</strong><div class="remarks">${escapeHtml(w.remarks)}</div></div>`; }).join(''):dashboardEmpty('No upcoming deadlines.');
-  document.getElementById('dashboard-case-remarks').innerHTML=withProceedings.length?withProceedings.map(c=>{ const lp=latestProceeding(c); return `<div class="dash-item openable" role="button" tabindex="0" data-open="cases|${escapeHtml(c.id)}"><strong>${escapeHtml(c.id)} — ${escapeHtml(c.title)}</strong><div class="meta">${lp?escapeHtml(fmtDate(lp.date))+(lp.by?' · '+escapeHtml(lp.by):''):'No hearing date'}</div><div class="remarks">${escapeHtml(lp?lp.text:'')}</div></div>`; }).join(''):dashboardEmpty('No case proceedings recorded yet.');
+  const all=[]; DB.cases.forEach(c=>(c.proceedings||[]).forEach((p,n)=>all.push({c,p,n})));
+  all.sort((a,b)=>(b.p.date||'').localeCompare(a.p.date||'')||b.n-a.n);
+  document.getElementById('dashboard-case-remarks').innerHTML=all.length?all.map(({c,p})=>`<div class="dash-item openable" role="button" tabindex="0" data-open="cases|${escapeHtml(c.id)}"><div class="deadline">${p.date?escapeHtml(fmtDate(p.date)):'No date'}</div><strong>${escapeHtml(c.title||c.id)}</strong> <span class="muted">${escapeHtml(c.id)}${p.by?' · '+escapeHtml(p.by):''}</span><div class="remarks">${escapeHtml(p.text||'')}</div></div>`).join(''):dashboardEmpty('No case proceedings recorded yet.');
 }
-
 function renderCalendar(){
   document.getElementById('cal-month-label').textContent = calCursor.toLocaleDateString('en-IN',{month:'long',year:'numeric'});
   document.getElementById('cal-dow-row').innerHTML = ['S','M','T','W','T','F','S'].map(d=>`<div class="cal-dow">${d}</div>`).join('');
@@ -1108,7 +1163,7 @@ function renderCalendar(){
     const dots = types.map(t=>`<span class="dot ${t}"></span>`).join('');
     grid.insertAdjacentHTML('beforeend', `<div class="${cls.join(' ')}" data-iso="${iso}"><span class="corner-dot"></span>${day}${dots?`<div class="dot-row">${dots}</div>`:''}</div>`);
   }
-  grid.querySelectorAll('.cal-day:not(.empty)').forEach(el=>el.addEventListener('click',()=>{ selectedDate=el.dataset.iso; renderCalendar(); }));
+  grid.querySelectorAll('.cal-day:not(.empty)').forEach(el=>el.addEventListener('click',()=>{ selectedDate=el.dataset.iso; renderCalendar(); if(innerWidth<=640) document.getElementById('cal-agenda').scrollIntoView({behavior:'smooth',block:'nearest'}); }));
   renderAgenda();
   renderDashboardPanels();
 }
@@ -1124,15 +1179,18 @@ function gcalLink(title, isoDate, details){
 }
 const badgeLabel = {hearing:'HEARING', deadline:'DEADLINE', appointment:'APPOINTMENT'};
 
+/* Everything on the chosen day, in one place. Each line opens the full entry. */
 function renderAgenda(){
-  const evs = eventsOnDate(selectedDate);
-  const wrap = document.getElementById('cal-agenda');
-  if(!evs.length){ wrap.innerHTML = `<div class="agenda-empty">No entries on ${fmtDate(selectedDate)}.</div>`; return; }
-  let rows='';
-  evs.forEach(e=>{
-    rows += `<div class="agenda-item openable" role="button" tabindex="0" data-open="${escapeHtml(e.open)}"><span class="badge ${e.type}">${badgeLabel[e.type]}</span> ${escapeHtml(e.title)}${e.detail?' · '+escapeHtml(e.detail):''}<span class="open-hint">Open ›</span></div>`;
-  });
-  wrap.innerHTML = `<div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--maroon-dark);margin-bottom:6px;font-weight:600;">${fmtDate(selectedDate)}</div>${rows}`;
+  const day=selectedDate, line=(ref,title,parts,done)=>`<div class="day-item openable" role="button" tabindex="0" data-open="${escapeHtml(ref)}"><div class="day-text"><strong>${done?'✓ ':''}${escapeHtml(title)}</strong>${parts.filter(Boolean).map(x=>`<div>${escapeHtml(x)}</div>`).join('')}</div><span class="open-hint">Open ›</span></div>`;
+  const work=workItems(DB).filter(w=>w.due===day);
+  const groups=[
+    ['📋 Cases', DB.cases.filter(c=>c.nextDate===day).map(c=>{ const cl=getClient(c.clientId), lp=newestFirst(c.proceedings||[])[0]; return line('cases|'+c.id, c.title||c.id, [[c.id,c.caseNo,c.stage].filter(Boolean).join(' · '), [c.court,c.roomNo?'Room '+c.roomNo:'',cl?'Client: '+cl.name:''].filter(Boolean).join(' · '), lp?'Last: '+fmtDate(lp.date)+', '+lp.text:'']); })],
+    ['🤝 Appointments', DB.appointments.filter(a=>a.date===day).sort((a,b)=>(a.time||'').localeCompare(b.time||'')).map(a=>line('appointments|'+a.id, [time12(a.time),a.name].filter(Boolean).join(' · '), [a.purpose, a.withAdvocate?'With '+a.withAdvocate:'', a.remarks], isDone('appointments',a)))],
+    ['⏰ Deadlines', work.filter(w=>w.reg!=='tasks').map(w=>line(w.reg+'|'+w.row.id, w.title, [[w.assignedTo,w.status,w.doneOn?'Done on '+fmtDate(w.doneOn):''].filter(Boolean).join(' · '), w.remarks], w.done))],
+    ['✅ Tasks', work.filter(w=>w.reg==='tasks').map(w=>line('tasks|'+w.row.id, w.title, [[w.assignedTo,w.status,w.doneOn?'Done on '+fmtDate(w.doneOn):''].filter(Boolean).join(' · '), w.remarks], w.done))],
+    ['🗂 Other entries', CALENDAR_SOURCES.filter(x=>x.key==='certifiedCopies'||x.key==='bankPanel').flatMap(x=>DB[x.key].filter(r=>r[x.dateField]===day).map(r=>line(x.key+'|'+r.id, x.title(r), [x.detail(r)])))]
+  ].filter(g=>g[1].length);
+  document.getElementById('cal-agenda').innerHTML=`<div class="day-head">${day===localIso(new Date())?'Today, ':''}${fmtDate(day)}</div>`+(groups.length?groups.map(g=>`<div class="day-group"><h4>${g[0]} (${g[1].length})</h4>${g[1].join('')}</div>`).join(''):`<div class="agenda-empty">Nothing on this day.</div>`);
 }
 
 function downloadIcs(items, filename){
@@ -1202,7 +1260,7 @@ document.getElementById('cause-search').addEventListener('input', (e)=>{ causeSe
 let tasklistStatusFilter = 'All';
 let tasklistSearchQuery = '';
 function renderTaskList(){
-  const items = workItems(DB, localIso(new Date()));
+  const items = workItems(DB);
   const statuses = ['All', ...new Set(items.map(t=>t.status))];
   document.getElementById('tasklist-status-filter').innerHTML = statuses.map(s=>`<button class="chip ${s===tasklistStatusFilter?'active':''}" data-status="${escapeHtml(s)}">${escapeHtml(s)}</button>`).join('');
   document.querySelectorAll('#tasklist-status-filter .chip').forEach(chip=>chip.addEventListener('click',()=>{ tasklistStatusFilter=chip.dataset.status; renderTaskList(); }));
@@ -1217,29 +1275,22 @@ function renderTaskList(){
   }
   document.getElementById('tasklist-count-tag').textContent = list.length + ' tasks';
 
-  const tbody = document.getElementById('tasklist-tbody');
-  if(!list.length){ tbody.innerHTML = `<tr><td colspan="7" class="empty-state">${tasklistSearchQuery ? 'No tasks match your search.' : 'No tasks yet. Use "+ Add task" above.'}</td></tr>`; return; }
-  tbody.innerHTML = list.map(t=>{
-    let daysCell = '<span class="muted">—</span>';
-    if(t.done) daysCell = '<span class="muted">Done</span>';
-    else if(t.due){
-      const rem = daysRemaining(t.due);
-      daysCell = `<span class="countdown ${rem<=3?'urgent':rem<=7?'soon':'ok'}">${rem<0?`${Math.abs(rem)}d overdue`:rem===0?'Due today':`${rem}d left`}</span>`;
-    }
-    return `<tr class="openable" data-open="${t.reg}|${escapeHtml(t.row.id)}">
-      <td>${t.due?fmtDate(t.due):'<span class="muted">—</span>'}</td>
-      <td>${daysCell}</td>
-      <td>${escapeHtml(t.title)}</td>
-      <td>${escapeHtml(t.assignedTo)}</td>
-      <td><span class="status-pill ${statusPillClass(t.status)}">${escapeHtml(t.status)}</span></td>
-      <td>${t.reg==='tasks'?`<input type="text" class="remarks-input task-remarks-input" data-taskid="${escapeHtml(t.row.id)}" value="${escapeHtml(t.remarks)}" placeholder="Add task remarks">`:escapeHtml(t.remarks)}</td>
-      <td><button class="btn btn-ghost">Open</button></td>
-    </tr>`;
+  const box = document.getElementById('tasklist-cards');
+  if(!list.length){ box.innerHTML = `<div class="empty-state">${tasklistSearchQuery ? 'No tasks match your search.' : 'No tasks yet. Use "+ Add task" above.'}</div>`; return; }
+  box.innerHTML = list.map(t=>{
+    const n=t.due?daysRemaining(t.due):null, ref=`${t.reg}|${escapeHtml(t.row.id)}`;
+    const when=t.done ? 'Done'+(t.doneOn?' on '+fmtDate(t.doneOn):'') : n===null ? 'No deadline' : `${fmtDate(t.due)} · ${n<0?Math.abs(n)+'d overdue':n===0?'due today':n+'d left'}`;
+    return `<div class="task-card openable${t.done?' is-done':''}" data-open="${ref}">
+      <div class="task-main"><div class="countdown ${t.done?'':n===null?'':n<=3?'urgent':n<=7?'soon':'ok'}">${escapeHtml(when)}</div>
+        <strong>${escapeHtml(t.title)}</strong>
+        <div class="muted">${escapeHtml([regDef(t.reg).label.replace(/ Register$/,''), t.assignedTo, t.status].filter(Boolean).join(' · '))}</div>
+        ${t.remarks?`<div class="task-remarks">${escapeHtml(t.remarks)}</div>`:''}</div>
+      <div class="task-buttons"><button class="btn ${t.done?'btn-ghost':'btn-primary'}" data-done="${ref}">${t.done?'Reopen':'✓ Done'}</button><button class="btn btn-ghost">Edit</button>${t.reg==='tasks'?`<button class="btn btn-ghost" data-del="${ref}">Delete</button>`:''}</div>
+    </div>`;
   }).join('');
-  document.querySelectorAll('.task-remarks-input').forEach(inp=>inp.addEventListener('change',async e=>{ const t=DB.tasks.find(x=>x.id===e.target.dataset.taskid); if(t){t.remarks=e.target.value; await persistDB(); renderDashboardPanels();} }));
 }
 document.getElementById('ics-export-tasklist').addEventListener('click', ()=>{
-  downloadIcs(workItems(DB, localIso(new Date())).filter(w=>w.due && !w.done).map(w=>({date:w.due, title:w.title, detail:w.assignedTo?'Assigned: '+w.assignedTo:''})), 'task-list.ics');
+  downloadIcs(workItems(DB).filter(w=>w.due && !w.done).map(w=>({date:w.due, title:w.title, detail:w.assignedTo?'Assigned: '+w.assignedTo:''})), 'task-list.ics');
 });
 document.getElementById('tasklist-search').addEventListener('input', (e)=>{ tasklistSearchQuery = e.target.value.trim().toLowerCase(); renderTaskList(); });
 
@@ -1258,7 +1309,7 @@ function renderRegisters(){
   }));
   const noteEl = document.getElementById('storage-note');
   if(isBackendConfigured()){
-    noteEl.textContent = 'Entries are saved online for the whole office. Hearing dates and appointments also go to Google Calendar. Tasks and deadlines also go to Google Tasks.';
+    noteEl.textContent = 'Entries are saved online for the whole office. Hearing dates also go to Google Calendar. Tasks, appointments and deadlines also go to Google Tasks.';
   } else if(!storageAvailable){
     noteEl.textContent = 'Changes aren\'t saving right now — they will be lost on reload.';
   } else if(usingSharedStorage){
@@ -1315,60 +1366,7 @@ function editRowById(regKey, rowId){
   if(row) openRegForm(regKey, row);
 }
 
-function openRegForm(defKey, existingRow){
-  const def = regDef(defKey);
-  const wrap = document.getElementById('reg-form-wrap');
-  const editingKey = existingRow ? existingRow.id : 'new';
-  if(wrap.innerHTML && wrap.dataset.editing === editingKey){ wrap.innerHTML=''; wrap.dataset.editing=''; return; }
-  const formCols = def.columns.filter(col=>col.type!=='proceedings');
-  const fields = formCols.map(col=>{
-    const fid = `f-${def.key}-${col.key}`;
-    return `<div><label>${escapeHtml(col.label)}${col.required?' *':''}</label>${fieldInputHtml(fid,col, existingRow?existingRow[col.key]:undefined)}</div>`;
-  }).join('');
-  const isNewCaseForm = def.key==='cases' && !existingRow;
-  const proceedingsNote = isNewCaseForm ? `
-    <div style="grid-column:1/-1;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--maroon-dark);margin-top:4px;">📅 FIRST PROCEEDING (OPTIONAL — YOU CAN ADD MORE LATER)</div>
-    <div><label>Proceeding Date</label><input type="date" id="f-cases-firstProceedingDate" value="${escapeHtml(localIso(new Date()))}"></div>
-    <div><label>Written By</label><input type="text" id="f-cases-firstProceedingBy" placeholder="Staff name" value="${escapeHtml((typeof staffSession!=='undefined' && staffSession && staffSession.name) ? staffSession.name : '')}"></div>
-    <div style="grid-column:1/-1;"><label>What happened on this date</label><input type="text" id="f-cases-firstProceedingText" placeholder="e.g. Matter listed, adjourned to next date"></div>
-  ` : (def.columns.some(col=>col.type==='proceedings') ? `<div class="note-box" style="grid-column:1/-1;">📅 Use the "Proceedings" button on this case's row to add further dated entries.</div>` : '');
-  wrap.innerHTML = `<div class="form-grid">${fields}${proceedingsNote}
-    <div class="form-actions">
-      <button class="btn btn-ghost" id="reg-cancel">Cancel</button>
-      <button class="btn btn-primary" id="reg-save">${existingRow?'Update entry':'Save entry'}</button>
-    </div></div>`;
-  wrap.dataset.editing = editingKey;
-  document.getElementById('reg-cancel').addEventListener('click',()=>{ wrap.innerHTML=''; wrap.dataset.editing=''; });
-  document.getElementById('reg-save').addEventListener('click', async ()=>{
-    const row = (existingRow && DB[def.key].find(r=>r.id===existingRow.id)) || existingRow || { id: def.idPrefix ? nextRegId(def.idPrefix, def.key) : uid() };
-    let missing = false;
-    formCols.forEach(col=>{
-      const el = document.getElementById(`f-${def.key}-${col.key}`);
-      const val = el ? el.value.trim() : '';
-      if(col.required && !val) missing = true;
-      row[col.key] = val;
-    });
-    if(missing){ alert('Please fill all required fields (marked *).'); return; }
-    if(def.autoField && !existingRow){ row[def.autoField.key] = def.autoField.generate(row); }
-    if(!existingRow){
-      if(def.key==='cases' && row.proceedings===undefined) row.proceedings = [];
-      if(isNewCaseForm){
-        const pDateEl = document.getElementById('f-cases-firstProceedingDate');
-        const pByEl = document.getElementById('f-cases-firstProceedingBy');
-        const pTextEl = document.getElementById('f-cases-firstProceedingText');
-        const pDate = pDateEl ? pDateEl.value : '';
-        const pBy = pByEl ? pByEl.value.trim() : '';
-        const pText = pTextEl ? pTextEl.value.trim() : '';
-        if(pDate && pText){ row.proceedings.push({id:uid(), date:pDate, by:pBy, text:pText}); }
-      }
-      DB[def.key].push(row);
-    }
-    await persistDB();
-    wrap.innerHTML=''; wrap.dataset.editing='';
-    renderRegPanel();
-    if(typeof renderDashboardPanels==='function') renderDashboardPanels();
-  });
-}
+function openRegForm(defKey, existingRow){ openRecord(defKey, existingRow ? existingRow.id : null); }
 
 function regRowMatchesSearch(row, allCols, query){
   const haystack = allCols.map(c=>{
@@ -1419,68 +1417,8 @@ function renderRegPanel(){
 /* ============================================================
    PROCEEDINGS (date-wise log on each case in Case Master)
    ============================================================ */
-let proceedingsModalCaseId = null;
-function renderProceedingsList(){
-  const cs = getCase(proceedingsModalCaseId);
-  const wrap = document.getElementById('proceedings-list');
-  if(!cs){ wrap.innerHTML = ''; return; }
-  const list = (Array.isArray(cs.proceedings) ? cs.proceedings : []).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  wrap.innerHTML = list.length ? list.map(p=>`
-    <div class="agenda-item" style="align-items:flex-start;">
-      <span class="badge hearing">${p.date?fmtDate(p.date):'—'}</span>
-      <div style="flex:1;">
-        <div>${escapeHtml(p.text||'')}</div>
-        <div class="muted" style="font-size:11px;margin-top:2px;">${p.by?('Written by '+escapeHtml(p.by)):'Written by —'}</div>
-      </div>
-      <button type="button" class="btn-ghost" style="padding:2px 8px;font-size:10.5px;color:var(--maroon);border:1px solid var(--maroon-soft);border-radius:5px;background:none;cursor:pointer;" onclick="deleteProceedingEntry('${p.id}')">✕</button>
-    </div>`).join('') : `<div class="empty-state">No proceedings recorded yet for this case.</div>`;
-}
-function openProceedingsModal(caseId){
-  const cs = getCase(caseId);
-  if(!cs) return;
-  proceedingsModalCaseId = caseId;
-  document.getElementById('proceedings-modal-title').textContent = `Proceedings — ${cs.id} · ${cs.title||''}`;
-  document.getElementById('proceeding-new-date').value = cs.nextDate || localIso(new Date());
-  document.getElementById('proceeding-new-by').value = (typeof staffSession!=='undefined' && staffSession && staffSession.name) ? staffSession.name : '';
-  document.getElementById('proceeding-new-text').value = '';
-  document.getElementById('proceeding-add-err').textContent = '';
-  renderProceedingsList();
-  document.getElementById('proceedings-modal').style.display = 'flex';
-}
-function closeProceedingsModal(){
-  document.getElementById('proceedings-modal').style.display = 'none';
-  proceedingsModalCaseId = null;
-}
-async function addProceedingEntry(){
-  const cs = getCase(proceedingsModalCaseId);
-  const errEl = document.getElementById('proceeding-add-err');
-  if(!cs){ return; }
-  const date = document.getElementById('proceeding-new-date').value;
-  const by = document.getElementById('proceeding-new-by').value.trim();
-  const text = document.getElementById('proceeding-new-text').value.trim();
-  if(!date || !text){ errEl.textContent = 'Please enter both the date and the proceeding.'; return; }
-  if(!Array.isArray(cs.proceedings)) cs.proceedings = [];
-  cs.proceedings.push({id:uid(), date, by, text});
-  await persistDB();
-  errEl.textContent = '';
-  document.getElementById('proceeding-new-text').value = '';
-  renderProceedingsList();
-  renderRegPanel();
-  if(document.getElementById('view-cause').style.display!=='none') renderCause();
-  renderDashboardPanels();
-}
-async function deleteProceedingEntry(entryId){
-  const cs = getCase(proceedingsModalCaseId);
-  if(!cs || !Array.isArray(cs.proceedings)) return;
-  cs.proceedings = cs.proceedings.filter(p=>p.id!==entryId);
-  await persistDB();
-  renderProceedingsList();
-  renderRegPanel();
-  if(document.getElementById('view-cause').style.display!=='none') renderCause();
-  renderDashboardPanels();
-}
-document.getElementById('proceedings-modal-close').addEventListener('click', closeProceedingsModal);
-document.getElementById('proceeding-add-btn').addEventListener('click', addProceedingEntry);
+function openProceedingsModal(caseId){ openRecord('cases', caseId); const p=document.getElementById('record-proceedings'); if(p) p.scrollIntoView({block:'start'}); }
+
 
 /* ============================================================
    INIT
@@ -1499,7 +1437,8 @@ function wireLoginAndAdminUI(){
   document.getElementById('staff-admin-login-btn').addEventListener('click', staffAdminLogin);
   document.getElementById('staff-admin-pass-input').addEventListener('keydown', (e)=>{ if(e.key==='Enter') staffAdminLogin(); });
   document.getElementById('staff-add-btn').addEventListener('click', addStaff);
-  document.getElementById('staff-audit-btn').addEventListener('click', refreshStaffAudit);
+  document.querySelectorAll('[data-stafftab]').forEach(b=>b.addEventListener('click',()=>showStaffTab(b.dataset.stafftab)));
+  document.getElementById('staff-log-search').addEventListener('input', renderActivityLog);
   document.getElementById('reg-search').addEventListener('input', (e)=>{ regSearchQuery = e.target.value.trim().toLowerCase(); renderRegPanel(); });
   document.getElementById('logout-btn').addEventListener('click', logout);
   document.getElementById('dashboard-search').addEventListener('input', renderDashboardSearch);
@@ -1515,9 +1454,10 @@ async function logout(){
 }
 
 /* ---------- Open or add any entry in a pop-up ---------- */
-let openedRecord = null; // {reg, id}, id is null for a new entry
+let openedRecord = null;  // {reg, id}, id is null for a new entry
 function recordTitle(reg, row){
-  const w = workItems(DB, localIso(new Date())).find(x=>x.reg===reg && x.row===row);
+  const w = workItems(DB).find(x=>x.reg===reg && x.row===row);
+  if(reg==='filings') return 'E-filing '+(row.efilingNo||'');
   return w ? w.title : row.title||row.task||row.name||row.docType||row.docAppliedFor||row.summoningFor||row.sentTo||row.noticeType||row.bankName||'Entry';
 }
 function openRecord(reg, id){
@@ -1526,44 +1466,119 @@ function openRecord(reg, id){
   openedRecord={reg, id:id||null};
   const one=def.label.replace(/ (Register|Master)$/,'').replace(/^Tasks$/,'Task');
   document.getElementById('record-title').textContent = row ? recordTitle(reg,row) : 'Add '+one.toLowerCase();
-  document.getElementById('record-sub').textContent = row ? [one, def.idPrefix?row.id:row.refNo].filter(Boolean).join(' · ') : (reg==='appointments' ? 'It will also appear in Google Calendar.' : reg==='tasks' ? 'It will also appear in Google Tasks.' : '');
+  document.getElementById('record-sub').textContent = row ? [one, def.idPrefix?row.id:row.refNo].filter(Boolean).join(' · ') : (reg==='appointments' ? 'It will also appear in Google Tasks, in the Appointments list.' : reg==='tasks' ? 'It will also appear in Google Tasks.' : '');
   const cols=def.columns.filter(c=>c.type!=='proceedings');
   document.getElementById('record-fields').innerHTML = cols.map(c=>`<div><label for="rec-${c.key}">${escapeHtml(c.label)}${c.required?' *':''}</label>${fieldInputHtml('rec-'+c.key, c, row?row[c.key]:undefined)}</div>`).join('');
   const links=[];
-  if(reg==='cases' && row) links.push(`<button class="btn btn-ghost" id="record-proceedings">📅 Proceedings (${(row.proceedings||[]).length})</button>`);
+  if(reg==='cases' && row){
+    const cl=getClient(row.clientId); if(cl) links.push(`<button class="btn btn-ghost" data-open="clients|${escapeHtml(cl.id)}">Client: ${escapeHtml(cl.name)}${cl.phone?' · '+escapeHtml(cl.phone):''}</button>`);
+    DB.pf.filter(p=>p.caseId===row.id).forEach(p=>links.push(`<button class="btn btn-ghost" data-open="pf|${escapeHtml(p.id)}">PF: ${escapeHtml(p.summoningFor)}${p.filingDate?' ✓':''}</button>`));
+  }
   if(reg==='clients' && row) DB.cases.filter(c=>c.clientId===row.id).forEach(c=>links.push(`<button class="btn btn-ghost" data-open="cases|${escapeHtml(c.id)}">${escapeHtml(c.id)} — ${escapeHtml(c.title)}</button>`));
   if(reg==='drafts' && row && /^https:\/\//.test(row.driveLink||'')) links.push(`<a class="btn btn-ghost" target="_blank" rel="noopener" href="${escapeHtml(row.driveLink)}">Open document</a>`);
   document.getElementById('record-extra').innerHTML = links.join(' ');
-  const pb=document.getElementById('record-proceedings'); if(pb) pb.addEventListener('click',()=>{ closeRecord(); openProceedingsModal(row.id); });
+  if(reg==='filings'){
+    const st=document.getElementById('rec-status'), no=document.getElementById('rec-caseNo').parentElement;
+    const show=()=>{ no.style.display=st.value==='Approved'?'':'none'; }; st.addEventListener('change',show); show();
+    const c=row&&getCase(row.caseId); if(c) document.getElementById('record-extra').innerHTML=`<button class="btn btn-ghost" data-open="cases|${escapeHtml(c.id)}">Case: ${escapeHtml(c.id)} — ${escapeHtml(c.title)}</button>`;
+  }
+  procEditing=null; renderRecordProceedings();
   document.getElementById('record-err').textContent='';
   document.getElementById('record-delete').style.display = row ? '' : 'none';
   document.getElementById('record-modal').style.display='flex';
   document.querySelector('.record-box').scrollTop=0;
 }
+/* Proceedings of the open case: latest first, each can be corrected or removed */
+let procEditing = null;
+function procForm(p, prefix){
+  return `<div class="form-grid proc-form">
+    <div><label for="${prefix}-date">Date</label><input type="date" id="${prefix}-date" value="${escapeHtml(p.date||'')}"></div>
+    <div><label for="${prefix}-by">Written By</label><input type="text" id="${prefix}-by" value="${escapeHtml(p.by||'')}"></div>
+    <div style="grid-column:1/-1;"><label for="${prefix}-text">What happened</label><textarea id="${prefix}-text" rows="2">${escapeHtml(p.text||'')}</textarea></div></div>`;
+}
+function newestFirst(list){ return list.map((p,i)=>({p,i})).sort((a,b)=>(b.p.date||'').localeCompare(a.p.date||'')||b.i-a.i).map(x=>x.p); }
+function renderRecordProceedings(){
+  const box=document.getElementById('record-proceedings');
+  if(!openedRecord || openedRecord.reg!=='cases'){ box.innerHTML=''; return; }
+  const row=openedRecord.id?getCase(openedRecord.id):null, list=newestFirst((row&&row.proceedings)||[]);
+  box.innerHTML=`<h3 class="proc-head">📅 Proceedings${row?` (${list.length})`:''}</h3>
+    ${procForm({date:localIso(new Date()), by:(staffSession&&staffSession.name)||''},'proc-new')}
+    ${row?'<div style="text-align:right;margin:-4px 0 10px;"><button class="btn btn-primary" id="proc-add">+ Add proceeding</button></div>':''}
+    ${list.map(p=>procEditing===p.id?`<div class="proc-item">${procForm(p,'proc-edit')}<div class="proc-actions"><button class="btn btn-ghost" data-proc="cancel">Cancel</button><button class="btn btn-primary" data-proc="save">Save</button></div></div>`
+      :`<div class="proc-item"><strong>${p.date?fmtDate(p.date):'No date'}</strong>${p.by?` <span class="muted">· ${escapeHtml(p.by)}</span>`:''}<div class="proc-text">${escapeHtml(p.text||'')}</div><div class="proc-actions"><button class="btn btn-ghost" data-proc="edit" data-id="${escapeHtml(p.id)}">Edit</button><button class="btn btn-ghost" data-proc="delete" data-id="${escapeHtml(p.id)}">Delete</button></div></div>`).join('')}`;
+  const add=document.getElementById('proc-add');
+  if(add) add.addEventListener('click', async()=>{ const p=readNewProceeding(); if(!p){ document.getElementById('record-err').textContent='Write the date and what happened.'; return; } document.getElementById('record-err').textContent=''; const c=getCase(openedRecord.id); if(!c) return; c.proceedings=(c.proceedings||[]).concat(p); await proceedingsChanged(); });
+  box.querySelectorAll('[data-proc]').forEach(b=>b.addEventListener('click', async()=>{
+    const c=getCase(openedRecord.id), act=b.dataset.proc; if(!c) return;
+    if(act==='edit'){ procEditing=b.dataset.id; renderRecordProceedings(); return; }
+    if(act==='cancel'){ procEditing=null; renderRecordProceedings(); return; }
+    if(act==='delete'){ if(!confirm('Delete this proceeding?')) return; c.proceedings=c.proceedings.filter(p=>p.id!==b.dataset.id); }
+    if(act==='save'){
+      const v=k=>document.getElementById('proc-edit-'+k).value.trim(); if(!v('date')||!v('text')) return;
+      c.proceedings=c.proceedings.map(p=>p.id===procEditing?Object.assign({},p,{date:v('date'),by:v('by'),text:v('text')}):p); procEditing=null;
+    }
+    await proceedingsChanged();
+  }));
+}
+function readNewProceeding(){
+  const v=k=>{ const e=document.getElementById('proc-new-'+k); return e?e.value.trim():''; };
+  return v('date')&&v('text') ? {id:uid(), date:v('date'), by:v('by'), text:v('text')} : null;
+}
+async function proceedingsChanged(){ renderRecordProceedings(); refreshScreens(); await persistDB(); if(openedRecord) renderRecordProceedings(); refreshScreens(); }
 function closeRecord(){ document.getElementById('record-modal').style.display='none'; openedRecord=null; }
+/* An approved e-filing becomes a Case Master entry, once. A case that already has the same number is linked instead. */
+function caseFromFiling(row, before){
+  if(row.status!=='Approved') return false;
+  const same=n=>String(n||'').toLowerCase().replace(/\s+/g,''), linked=getCase(row.caseId);
+  if(linked){ if(before && same(before.caseNo)===same(linked.caseNo)) linked.caseNo=row.caseNo; return false; }
+  if(row.caseId) return false; // its case was deleted on purpose
+  const found=DB.cases.find(c=>same(c.caseNo)===same(row.caseNo));
+  if(found){ row.caseId=found.id; return true; }
+  const cl=getClient(row.clientId);
+  const c={id:nextRegId('CASE','cases'), title:(cl?cl.name:'New case')+' (add case title)', caseNo:row.caseNo, court:'', roomNo:'', type:'', clientId:row.clientId, engagedFor:'', stage:'Filing', nextDate:'', proceedings:[]};
+  DB.cases.push(c); row.caseId=c.id;
+  return true;
+}
 async function saveRecord(){
   if(!openedRecord) return;
   const {reg,id}=openedRecord, def=regDef(reg), cols=def.columns.filter(c=>c.type!=='proceedings'), vals={};
   cols.forEach(c=>{ vals[c.key]=document.getElementById('rec-'+c.key).value.trim(); });
   const missing=cols.filter(c=>c.required && !vals[c.key]).map(c=>c.label);
   if(missing.length){ document.getElementById('record-err').textContent='Please fill: '+missing.join(', '); return; }
+  if(reg==='filings' && vals.status==='Approved' && !vals.caseNo){ document.getElementById('record-err').textContent='Approved: please enter the Case No.'; return; }
+  let filing=null; // set when a case was just made or linked
   if(id){
     const row=DB[reg].find(r=>r.id===id);
     if(!row){ document.getElementById('record-err').textContent='This entry was deleted by someone else.'; return; }
-    Object.assign(row, vals);
+    const before=clone(row);
+    Object.assign(row, vals); settleDone(reg, row, before, localIso(new Date()));
+    if(reg==='filings' && caseFromFiling(row, before)) filing=row.id;
+    const p=reg==='cases'&&readNewProceeding(); if(p) row.proceedings=(row.proceedings||[]).concat(p);
   } else {
     const row=Object.assign({id:def.idPrefix?nextRegId(def.idPrefix,reg):uid()}, vals);
-    if(reg==='cases') row.proceedings=[];
+    settleDone(reg, row, null, localIso(new Date()));
+    if(reg==='cases'){ const p=readNewProceeding(); row.proceedings=p?[p]:[]; }
     if(def.autoField) row[def.autoField.key]=def.autoField.generate(row);
+    if(reg==='filings' && caseFromFiling(row, null)) filing=row.id;
     DB[reg].push(row);
   }
   closeRecord(); refreshScreens();
   await persistDB(); refreshScreens();
+  const f=filing && DB.filings.find(r=>r.id===filing);
+  if(f && getCase(f.caseId) && !openedRecord){ openRecord('cases', f.caseId); document.getElementById('record-sub').textContent='Case · '+f.caseId+' · made from e-filing '+f.efilingNo+'. Fill in the other details and save.'; }
 }
+async function toggleDone(ref){
+  const [reg,...id]=ref.split('|'), row=DB[reg].find(r=>r.id===id.join('|')); if(!row) return;
+  setDone(reg, row, isDone(reg,row)?'':localIso(new Date()));
+  refreshScreens(); await persistDB(); refreshScreens();
+}
+async function quickDelete(ref){ const [reg,...id]=ref.split('|'); await deleteRow(reg, id.join('|')); refreshScreens(); }
 function refreshScreens(){ rerenderCurrentView(); if(document.getElementById('dashboard-search').value.trim()) renderDashboardSearch(); }
 document.addEventListener('click', e=>{
   const el=e.target.closest('[data-open]');
-  if(!el || e.target.closest('input,a')) return;
+  const act=e.target.closest('[data-done],[data-del]');
+  if(act){ e.preventDefault(); act.dataset.done?toggleDone(act.dataset.done):quickDelete(act.dataset.del); return; }
+  if(!el || e.target.closest('input,a,select,textarea')) return;
   const [reg,...id]=el.dataset.open.split('|'); openRecord(reg, id.join('|'));
 });
 document.addEventListener('keydown', e=>{
@@ -1581,7 +1596,7 @@ function renderDashboardSearch(){
   const wrap=document.getElementById('dashboard-search-results');
   if(!q){wrap.style.display='none';wrap.innerHTML='';return;}
   const results=[];
-  ['cases','clients','appointments','tasks','drafts','certifiedCopies','pf','notices','bankPanel'].forEach(k=>{
+  ['cases','clients','filings','appointments','tasks','drafts','certifiedCopies','pf','notices','bankPanel'].forEach(k=>{
     const def=regDef(k);
     DB[k].forEach(row=>{
       const cl=getClient(row.clientId), cs=getCase(row.caseId);
