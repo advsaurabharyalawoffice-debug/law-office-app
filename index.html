@@ -350,7 +350,7 @@
     <div id="view-registers" style="display:none;">
       <a class="back-link" data-goto="dashboard">← Back to dashboard</a>
       <h2 class="section-title">Office Registers</h2>
-      <div class="note-box" id="storage-note"></div><div class="security-note">Security: use HTTPS for the deployed app, keep the Apps Script endpoint and admin credentials private, use strong unique PINs, and do not store passwords in client-side HTML. Server-side authentication, authorization and audit logging must be enforced by the backend.</div>
+      <div class="note-box" id="storage-note"></div>
       <div class="toolbar">
         <input type="text" id="reg-search" class="remarks-input" style="max-width:300px;" placeholder="🔍 Search this register...">
       </div>
@@ -446,7 +446,7 @@ async function attemptLogin(pin){
   try{
     const resp = await callBackend('login', {pin});
     if(resp.ok){
-      saveStaffSession({pin, staffId:resp.staffId, name:resp.name});
+      saveStaffSession({pin, staffId:resp.staffId, name:resp.name, sessionId:resp.sessionId});
       try{ await callBackend('logLogin', {pin, staffId:resp.staffId, name:resp.name, timestamp:new Date().toISOString()}); }catch(e){}
       hideLoginGate();
       await startBackendSync();
@@ -458,71 +458,136 @@ async function attemptLogin(pin){
   }
 }
 
-async function backendLoadDB(){
-  const resp = await callBackend('getData', {pin: staffSession.pin});
-  if(resp.ok===false && resp.error==='unauthorized'){ throw new Error('unauthorized'); }
-  const raw = JSON.stringify(resp.data||{});
-  lastKnownRaw = raw;
-  Object.keys(DB).forEach(k=>{ if(resp.data && resp.data[k]!==undefined) DB[k]=resp.data[k]; });
-  migrateDB();
-  return resp.data && Object.keys(resp.data).length>0;
+/* Only the changes since the last load are sent, so two people saving together
+   do not overwrite each other, and a failed save is kept and sent again. */
+let baseData = null;      // records as last received from the server
+let pendingSave = null;   // {patch, sent}: sent but not yet confirmed
+let saveFailed = false;
+let saveChain = Promise.resolve();
+let googleInfo = {};
+const UNSAVED_KEY = 'law-office-unsaved-v1';
+const clone = o => JSON.parse(JSON.stringify(o));
+const rowsOf = (d,k) => Array.isArray(d[k]) ? d[k] : [];
+const REG_KEYS = Object.keys(DB).filter(k=>k!=='counters');
+
+function diffData(from, to){
+  const p = {opId:uid()+uid()+Date.now().toString(36), add:{}, set:{}, del:{}, procs:{}, counters:{}};
+  let changed = false;
+  REG_KEYS.forEach(k=>{
+    const old = new Map(rowsOf(from,k).map(r=>[r.id,r])), cur = new Set(rowsOf(to,k).map(r=>r.id));
+    const gone = [...old.keys()].filter(id=>!cur.has(id));
+    if(gone.length){ p.del[k]=gone; changed=true; }
+    rowsOf(to,k).forEach(r=>{
+      const o = old.get(r.id);
+      if(!o){ (p.add[k]=p.add[k]||[]).push(r); changed=true; return; }
+      Object.keys(r).forEach(f=>{
+        if(JSON.stringify(r[f])===JSON.stringify(o[f])) return;
+        changed = true;
+        if(k==='cases' && f==='proceedings'){
+          const was = new Map((o[f]||[]).map(e=>[e.id,JSON.stringify(e)])), is = new Map((r[f]||[]).map(e=>[e.id,JSON.stringify(e)]));
+          p.procs[r.id] = { remove:[...was.keys()].filter(id=>is.get(id)!==was.get(id)), add:(r[f]||[]).filter(e=>was.get(e.id)!==JSON.stringify(e)) };
+        } else { ((p.set[k]=p.set[k]||{})[r.id]=p.set[k][r.id]||{})[f]=r[f]; }
+      });
+    });
+  });
+  Object.keys(to.counters||{}).forEach(k=>{ if(to.counters[k]!==(from.counters||{})[k]) p.counters[k]=to.counters[k]; });
+  return changed ? clone(p) : null;
 }
-async function backendPersistDB(){
-  const raw = JSON.stringify(DB);
-  lastKnownRaw = raw;
-  const resp = await callBackend('saveData', {pin: staffSession.pin, data: raw});
-  if(resp.ok===false){ throw new Error(resp.error||'save failed'); }
+function applyPatch(d, p){
+  Object.keys(p.del).forEach(k=>{ d[k]=rowsOf(d,k).filter(r=>!p.del[k].includes(r.id)); });
+  Object.keys(p.add).forEach(k=>{ d[k]=rowsOf(d,k).concat(p.add[k]); });
+  Object.keys(p.set).forEach(k=>rowsOf(d,k).forEach(r=>Object.assign(r, p.set[k][r.id]||{})));
+  Object.keys(p.procs).forEach(id=>{ const c=rowsOf(d,'cases').find(x=>x.id===id); if(c) c.proceedings=(c.proceedings||[]).filter(e=>!p.procs[id].remove.includes(e.id)).concat(p.procs[id].add); });
+  d.counters = d.counters||{};
+  Object.keys(p.counters).forEach(k=>{ d.counters[k]=Math.max(d.counters[k]||0,p.counters[k]); });
+}
+function setDB(data){ REG_KEYS.forEach(k=>{ DB[k]=rowsOf(data,k); }); DB.counters=data.counters||{}; migrateDB(); }
+// Take the server's records and keep anything typed here since `since`.
+function takeServerData(data, since, renamed){
+  let mine = since ? diffData(since, DB) : null;
+  if(mine && renamed){ let t=JSON.stringify(mine); Object.keys(renamed).forEach(id=>{ t=t.split('"'+id+'"').join('"'+renamed[id]+'"'); }); mine=JSON.parse(t); }
+  setDB(clone(data)); baseData = clone(DB);
+  if(mine) applyPatch(DB, mine);
+  lastKnownRaw = JSON.stringify(baseData);
   lastSyncedAt = new Date();
 }
-async function checkBackendRemoteUpdates(){
-  if(!backendReady) return;
-  try{
-    const resp = await callBackend('getData', {pin: staffSession.pin});
-    if(resp.ok===false && resp.error==='unauthorized'){ throw new Error('unauthorized'); }
-    const raw = JSON.stringify(resp.data||{});
-    if(raw!==lastKnownRaw){
-      lastKnownRaw = raw;
-      Object.keys(DB).forEach(k=>{ if(resp.data && resp.data[k]!==undefined) DB[k]=resp.data[k]; });
-      migrateDB();
-      lastSyncedAt = new Date();
-      rerenderCurrentView();
+function rememberUnsaved(){ try{ pendingSave ? localStorage.setItem(UNSAVED_KEY, JSON.stringify(pendingSave.patch)) : localStorage.removeItem(UNSAVED_KEY); }catch(e){} }
+function checkReply(resp){
+  if(resp && resp.ok) return resp;
+  throw new Error((resp && resp.error)||'save failed');
+}
+function backendPersistDB(){ saveChain = saveChain.catch(()=>{}).then(sendChanges); return saveChain; }
+async function sendChanges(){
+  if(!staffSession) throw new Error('not signed in');
+  let sentAny = false;
+  while(true){
+    if(!pendingSave){
+      const patch = diffData(baseData, DB);
+      if(!patch) break;
+      pendingSave = {patch, sent:clone(DB)};
+      rememberUnsaved();
     }
-  }catch(e){
-    if(e.message==='unauthorized'){
-      clearStaffSession();
-      backendReady = false;
-      updateSyncBar();
-      showLoginGate('Your PIN was removed by the admin. Please contact the office admin.');
-    }
+    const resp = checkReply(await callBackend('savePatch', {pin:staffSession.pin, patch:pendingSave.patch}));
+    const sent = pendingSave.sent; pendingSave = null; rememberUnsaved();
+    googleInfo = resp.google||googleInfo;
+    takeServerData(resp.data, sent, resp.renamed);
+    sentAny = true;
+  }
+  saveFailed = false; updateSyncBar();
+  if(sentAny) requestGoogleSync(2500);
+}
+let googleTimer = null;
+function requestGoogleSync(delay){ clearTimeout(googleTimer); googleTimer=setTimeout(syncGoogleNow, delay); }
+async function syncGoogleNow(){
+  if(!staffSession) return;
+  try{ const r = await callBackend('syncNow', {pin:staffSession.pin}); if(r.ok){ googleInfo=r.google||{}; updateSyncBar(); await checkBackendRemoteUpdates(); } }catch(e){}
+}
+async function backendLoadDB(){
+  const resp = checkReply(await callBackend('getData', {pin:staffSession.pin, sessionId:staffSession.sessionId}));
+  googleInfo = resp.google||{};
+  takeServerData(resp.data||{}, null);
+  let left=null; try{ left=JSON.parse(localStorage.getItem(UNSAVED_KEY)); }catch(e){}
+  if(left){ // an entry that could not be saved last time
+    applyPatch(DB, left); pendingSave={patch:left, sent:clone(DB)};
   }
 }
-function hasRealUserData(){
-  return ['clients','cases','drafts','certifiedCopies','pf','notices','appointments','tasks','bankPanel'].some(k=>Array.isArray(DB[k]) && DB[k].length>0);
+function isEditing(){
+  const f=document.getElementById('reg-form-wrap'), a=document.activeElement;
+  return !!(f && f.innerHTML) || document.getElementById('proceedings-modal').style.display==='flex' || !!(a && a.classList && a.classList.contains('task-remarks-input'));
+}
+function handleSyncError(e){
+  if(e.message==='unauthorized'){
+    clearStaffSession(); backendReady=false; updateSyncBar();
+    showLoginGate('Your PIN was removed by the admin. Please contact the office admin.');
+    return true;
+  }
+  return false;
+}
+async function checkBackendRemoteUpdates(){
+  if(!backendReady || document.hidden || isEditing()) return;
+  try{
+    if(saveFailed || pendingSave){ await backendPersistDB(); rerenderCurrentView(); return; }
+    const session = staffSession, baseThen = baseData;
+    const resp = checkReply(await callBackend('getData', {pin:session.pin, sessionId:session.sessionId}));
+    if(staffSession!==session || baseData!==baseThen || pendingSave || isEditing()) return; // something changed while waiting
+    if(JSON.stringify(resp.google||{})!==JSON.stringify(googleInfo)){ googleInfo=resp.google||{}; updateSyncBar(); }
+    const before = JSON.stringify(DB), was = clone(baseData);
+    takeServerData(resp.data||{}, was);
+    if(JSON.stringify(DB)!==before) rerenderCurrentView();
+  }catch(e){ handleSyncError(e); }
 }
 async function startBackendSync(){
   updateSyncBar('connecting');
   try{
-    const hadLocalData = hasRealUserData();
-    const hadData = await backendLoadDB();
-    // Critical migration rule: never replace an existing local dataset with sample data.
-    // If the cloud is empty but this browser has records, migrate those records to the cloud.
-    if(!hadData){
-      if(hadLocalData){ await backendPersistDB(); }
-      else { seedSampleData(); await backendPersistDB(); }
-    }
+    await backendLoadDB();
     backendReady = true;
     updateSyncBar();
     rerenderCurrentView();
     if(!window.__backendSyncTimer) window.__backendSyncTimer=setInterval(checkBackendRemoteUpdates, 6000);
-  }catch(e){
-    if(e.message==='unauthorized'){
-      clearStaffSession();
-      showLoginGate('Your PIN was removed by the admin. Please contact the office admin.');
-    } else {
-      updateSyncBar('error');
-    }
-  }
+    if(pendingSave) persistDB().then(rerenderCurrentView);
+  }catch(e){ if(!handleSyncError(e)) updateSyncBar('error'); }
 }
+addEventListener('beforeunload', e=>{ if(pendingSave) e.preventDefault(); });
 function updateSyncBar(state){
   const bar = document.getElementById('sync-bar');
   if(!bar) return;
@@ -533,7 +598,12 @@ function updateSyncBar(state){
   if(state==='connecting'){ bar.innerHTML = `Connecting…`; return; }
   if(state==='error'){ bar.innerHTML = `Couldn't reach the server. <button class="btn btn-primary" id="sync-retry-btn">Retry</button>`; }
   else if(backendReady){
-    bar.innerHTML = `📁 Synced · signed in as ${escapeHtml(staffSession.name||'')} <button class="btn btn-ghost" id="sync-switch-btn">Switch PIN</button>`;
+    const g = googleInfo.error ? '⚠️ Google Calendar/Tasks not updating' : googleInfo.at ? 'Google updated '+escapeHtml(googleInfo.at) : 'Google not set up yet';
+    bar.innerHTML = saveFailed
+      ? `<strong>⚠️ NOT SAVED ONLINE. Keep the app open and check your internet.</strong> <button class="btn btn-primary" id="save-retry-btn">Try again</button>`
+      : `<span>✅ Saved online · signed in as ${escapeHtml(staffSession.name||'')}</span><span>📅 ${g}</span> <button class="btn btn-ghost" id="google-sync-btn">Update Google now</button> <button class="btn btn-ghost" id="sync-switch-btn">Switch PIN</button>`;
+    const again=document.getElementById('save-retry-btn'); if(again) again.addEventListener('click', async()=>{ again.textContent='Saving…'; await persistDB(); rerenderCurrentView(); });
+    const gs=document.getElementById('google-sync-btn'); if(gs) gs.addEventListener('click', ()=>{ gs.textContent='Updating…'; syncGoogleNow(); });
   } else {
     bar.innerHTML = `Not signed in.`;
   }
@@ -588,7 +658,7 @@ async function refreshStaffList(){
 }
 async function refreshStaffAudit(){
   const el=document.getElementById('staff-audit-list'); el.innerHTML='<div class="muted" style="padding:8px 0;">Loading login activity…</div>';
-  try{ const resp=await callBackend('adminGetAudit',{password:staffAdminPassword}); if(!resp.ok) throw new Error(resp.error||'Audit endpoint unavailable'); const rows=resp.audit||[]; el.innerHTML=rows.length?`<div class="audit-table"><table><thead><tr><th>Staff</th><th>Login</th><th>Logout</th><th>Duration</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${escapeHtml(a.name||a.staffId||'')}</td><td>${escapeHtml(a.loginAt||'')}</td><td>${escapeHtml(a.logoutAt||'Active')}</td><td>${escapeHtml(a.duration||'Active')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="muted" style="padding:8px 0;">No login activity recorded.</div>'; }catch(e){ el.innerHTML='<div class="note-box">Login activity requires the matching Apps Script backend endpoints <b>logLogin</b>, <b>logLogout</b> and <b>adminGetAudit</b>. The current HTML cannot securely create server-side audit records by itself.</div>'; }
+  try{ const resp=await callBackend('adminGetAudit',{password:staffAdminPassword}); if(!resp.ok) throw new Error(resp.error||'Audit endpoint unavailable'); const rows=resp.audit||[]; el.innerHTML=rows.length?`<div class="audit-table"><table><thead><tr><th>Staff</th><th>Login</th><th>Logout</th><th>Duration</th></tr></thead><tbody>${rows.map(a=>`<tr><td>${escapeHtml(a.name||a.staffId||'')}</td><td>${escapeHtml(a.loginAt||'')}</td><td>${escapeHtml(a.logoutAt||'Active')}</td><td>${escapeHtml(a.duration||'Active')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="muted" style="padding:8px 0;">No login activity recorded.</div>'; }catch(e){ el.innerHTML='<div class="note-box">Login history could not be loaded. Check your internet. If this keeps happening, the office server needs the latest update.</div>'; }
 }
 
 async function addStaff(){
@@ -614,7 +684,7 @@ async function persistDB(){
   try{ if(lastKnownRaw) localStorage.setItem('saurabh-arya-law-office-last-backup-v1', lastKnownRaw); }catch(e){}
   if(backendReady){
     try{ await backendPersistDB(); storageAvailable=true; return; }
-    catch(e){ console.warn('Backend save failed, falling back.', e); }
+    catch(e){ if(!handleSyncError(e)){ saveFailed=true; updateSyncBar(); } return; }
   }
   const raw = JSON.stringify(DB);
   lastKnownRaw = raw;
@@ -995,7 +1065,7 @@ function renderAgenda(){
   let rows='';
   evs.forEach(e=>{
     rows += `<div class="agenda-item"><span class="badge ${e.type}">${badgeLabel[e.type]}</span> ${escapeHtml(e.title)}${e.detail?' · '+escapeHtml(e.detail):''}
-      <a class="gcal-link" target="_blank" href="${gcalLink(e.title, e.date, e.detail)}">+ Google Cal</a></div>`;
+      ${/^(Hearing|Task due): /.test(e.title)?'':`<a class="gcal-link" target="_blank" href="${gcalLink(e.title, e.date, e.detail)}">+ Google Cal</a>`}</div>`;
   });
   wrap.innerHTML = `<div style="font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--maroon-dark);margin-bottom:6px;font-weight:600;">${fmtDate(selectedDate)}</div>${rows}`;
 }
@@ -1051,7 +1121,7 @@ function renderCause(){
       <td>${escapeHtml(c.court)}${c.roomNo?' / Rm '+escapeHtml(c.roomNo):''}</td>
       <td><span class="status-pill ${statusPillClass(c.stage)}">${escapeHtml(c.stage||'—')}</span></td>
       <td><button type="button" class="btn-ghost" style="padding:4px 10px;font-size:11px;color:var(--maroon);border:1px solid var(--maroon-soft);border-radius:5px;background:none;cursor:pointer;white-space:nowrap;" onclick="openProceedingsModal('${c.id}')">📅 ${pcount?('Proceedings ('+pcount+')'):'Add proceeding'}</button></td>
-      <td><a class="gcal-link" style="font-size:11px;font-weight:700;color:var(--maroon);" target="_blank" href="${gcalLink('Hearing: '+c.id+' — '+c.title, c.nextDate, c.court)}">+ GCal</a></td>
+      <td></td>
     </tr>`;
   }).join('');
 }
@@ -1092,7 +1162,6 @@ function renderTaskList(){
       const urgClass = rem<0?'urgent':rem<=3?'urgent':rem<=7?'soon':'ok';
       const remText = rem<0 ? `${Math.abs(rem)}d overdue` : rem===0 ? 'Due today' : `${rem}d left`;
       daysCell = `<span class="countdown ${urgClass}">${remText}</span>`;
-      gcalCell = `<a class="gcal-link" style="font-size:11px;font-weight:700;color:var(--maroon);" target="_blank" href="${gcalLink('Task due: '+t.task, t.deadline, 'Assigned: '+(t.assignedTo||''))}">+ GCal</a>`;
     }
     return `<tr>
       <td>${t.deadline?fmtDate(t.deadline):'<span class="muted">—</span>'}</td>
@@ -1126,7 +1195,9 @@ function renderRegisters(){
     renderRegPanel();
   }));
   const noteEl = document.getElementById('storage-note');
-  if(!storageAvailable){
+  if(isBackendConfigured()){
+    noteEl.textContent = 'Entries are saved online for the whole office. Hearing dates also go to Google Calendar, and tasks go to Google Tasks.';
+  } else if(!storageAvailable){
     noteEl.textContent = 'Changes aren\'t saving right now — they will be lost on reload.';
   } else if(usingSharedStorage){
     noteEl.textContent = '🔗 Shared mode: entries are stored in the connected backend. This version also keeps a local recovery snapshot before saves. Never rely on the browser alone for confidential records.';
@@ -1206,7 +1277,7 @@ function openRegForm(defKey, existingRow){
   wrap.dataset.editing = editingKey;
   document.getElementById('reg-cancel').addEventListener('click',()=>{ wrap.innerHTML=''; wrap.dataset.editing=''; });
   document.getElementById('reg-save').addEventListener('click', async ()=>{
-    const row = existingRow || { id: def.idPrefix ? nextRegId(def.idPrefix, def.key) : uid() };
+    const row = (existingRow && DB[def.key].find(r=>r.id===existingRow.id)) || existingRow || { id: def.idPrefix ? nextRegId(def.idPrefix, def.key) : uid() };
     let missing = false;
     formCols.forEach(col=>{
       const el = document.getElementById(`f-${def.key}-${col.key}`);
@@ -1373,8 +1444,9 @@ function wireLoginAndAdminUI(){
 }
 
 async function logout(){
+  if((pendingSave||saveFailed) && !confirm('Some entries are not saved online yet. They will be sent the next time someone logs in on this device. Log out anyway?')) return;
   if(staffSession){
-    try{ await callBackend('logLogout', {pin:staffSession.pin, staffId:staffSession.staffId, name:staffSession.name, timestamp:new Date().toISOString(), durationSeconds:Math.max(0, Math.round((Date.now()-(staffSession.loginAt||Date.now()))/1000))}); }catch(e){}
+    try{ await callBackend('logLogout', {pin:staffSession.pin, sessionId:staffSession.sessionId, staffId:staffSession.staffId, name:staffSession.name, timestamp:new Date().toISOString(), durationSeconds:Math.max(0, Math.round((Date.now()-(staffSession.loginAt||Date.now()))/1000))}); }catch(e){}
   }
   clearStaffSession(); backendReady=false; updateSyncBar(); showLoginGate('You have been logged out.');
 }
