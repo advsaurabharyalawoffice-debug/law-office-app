@@ -375,6 +375,7 @@
       <div class="note-box" id="storage-note"></div>
       <div class="toolbar">
         <input type="text" id="reg-search" class="remarks-input" style="max-width:300px;" placeholder="🔍 Search this register...">
+        <button class="btn btn-primary" id="fee-copy-btn">Copy for fee app</button>
       </div>
       <div class="reg-tabs" id="reg-tabs"></div>
       <div id="reg-panel"></div>
@@ -1668,6 +1669,31 @@ async function initApp(){
   goto('dashboard');
 }
 initApp();
+
+/* ---------- Copy clients, cases and hearing dates for the private fee app ----------
+   No fee information is ever kept in this app. */
+document.getElementById('fee-copy-btn').addEventListener('click', async ()=>{
+  const btn = document.getElementById('fee-copy-btn');
+  const pick = (o,keys)=>Object.fromEntries(keys.map(k=>[k,o[k]||'']));
+  const text = JSON.stringify({ fmt:'sa-fee-sync', v:1,
+    clients: DB.clients.map(c=>pick(c,['id','name','parentage','address','phone','engagementDate'])),
+    cases: DB.cases.map(c=>({ ...pick(c,['id','title','caseNo','court','roomNo','type','clientId','engagedFor','stage','nextDate']),
+      proceedings:(Array.isArray(c.proceedings)?c.proceedings:[]).map(p=>({date:p.date||'', text:String(p.text||'').slice(0,160)})) })),
+    works: [
+      ...(DB.drafts||[]).filter(d=>(d.status==='Completed'||d.completedOn)&&!(DB.notices||[]).some(n=>n.draftId===d.id)).map(d=>({id:'draft-'+d.id,kind:'draft',clientId:d.clientId||'',caseId:d.caseId||'',date:d.completedOn||d.deadline||localIso(new Date()),text:d.docType||''})),
+      ...(DB.notices||[]).filter(n=>n.dispatchDate).map(n=>({id:'notice-'+n.id,kind:'notice',clientId:n.clientId||'',caseId:n.caseId||'',date:n.dispatchDate,text:[n.noticeType,n.sentTo&&'to '+n.sentTo].filter(Boolean).join(' ')})),
+      ...(DB.filings||[]).filter(f=>f.efiledOn).map(f=>({id:'filing-'+f.id,kind:'filing',clientId:f.clientId||'',caseId:f.caseId||'',date:f.efiledOn,text:f.efilingNo?'E-filing No. '+f.efilingNo:''})),
+      ...(DB.certifiedCopies||[]).filter(c=>c.applicationDate||c.receivedDate).map(c=>({id:'certified-'+c.id,kind:'certified',clientId:'',caseId:'',date:c.receivedDate||c.applicationDate,text:c.docAppliedFor||''}))
+    ],
+    bank: (DB.bankPanel||[]).map(b=>pick(b,['id','bankName','branchName','workType','partyName','receivedOn','submittedOn'])) });
+  let ok = false;
+  try{ await navigator.clipboard.writeText(text); ok = true; }catch(e){
+    const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+    try{ ok = document.execCommand('copy'); }catch(e2){} t.remove();
+  }
+  btn.textContent = ok ? 'Copied. Now paste it in the fee app' : 'Could not copy. Try again';
+  setTimeout(()=>{ btn.textContent = 'Copy for fee app'; }, 5000);
+});
 
 /* ---------- Install as an app ---------- */
 (function(){
