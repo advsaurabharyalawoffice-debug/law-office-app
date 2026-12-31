@@ -268,8 +268,9 @@
         </div>
       </div>
       <div id="staff-admin-panel" style="display:none;">
-        <div class="staff-tabs" role="tablist"><button class="chip active" data-stafftab="pins">Staff and PINs</button><button class="chip" data-stafftab="logins">Login history</button><button class="chip" data-stafftab="log">Activity log</button></div>
+        <div class="staff-tabs" role="tablist"><button class="chip active" data-stafftab="pins">Staff and PINs</button><button class="chip" data-stafftab="logins">Login history</button><button class="chip" data-stafftab="log">Activity log</button><button class="chip" data-stafftab="files">File protection</button></div>
         <div id="stafftab-log" style="display:none;"><input type="search" id="staff-log-search" placeholder="Search by staff, client, case or register" autocomplete="off"><div id="staff-log-list"></div></div>
+        <div id="stafftab-files" style="display:none;"><div id="staff-files"></div></div>
         <div id="stafftab-logins" style="display:none;"><div id="staff-audit-list"></div></div>
         <div id="stafftab-pins">
         <div id="staff-list"></div>
@@ -683,9 +684,23 @@ async function refreshStaffList(){
 }
 function showStaffTab(tab){
   document.querySelectorAll('[data-stafftab]').forEach(b=>b.classList.toggle('active', b.dataset.stafftab===tab));
-  ['pins','logins','log'].forEach(k=>{ document.getElementById('stafftab-'+k).style.display=k===tab?'':'none'; });
+  ['pins','logins','log','files'].forEach(k=>{ document.getElementById('stafftab-'+k).style.display=k===tab?'':'none'; });
   if(tab==='logins') refreshStaffAudit();
   if(tab==='log') refreshActivityLog();
+  if(tab==='files') refreshFiles();
+}
+/* ---------- File protection: files put in the bin come back unless the admin allows deleting ---------- */
+async function refreshFiles(allow){
+  const el=document.getElementById('staff-files');
+  el.innerHTML=`<div class="muted" style="padding:8px 0;">${allow===undefined?'Loading…':'Changing…'}</div>`;
+  try{
+    const r=await callBackend('adminFiles',Object.assign({password:staffAdminPassword},allow===undefined?{}:{allow})); if(!r.ok) throw new Error(r.error);
+    const open=r.until>Date.now(), f=r.folders||{}, link=(u,t)=>/^https:\/\/drive\.google\.com\//.test(u||'')?`<a class="btn btn-ghost" target="_blank" rel="noopener" href="${escapeHtml(u)}">📁 ${t}</a>`:'';
+    el.innerHTML=`<p style="margin:6px 0;"><strong>${open?'Deleting is allowed until '+escapeHtml(new Date(r.until).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit',hour12:true})):'Protection is on'}</strong></p>
+      <p class="muted" style="margin:0 0 12px;line-height:1.5;">${open?'Files you put in the Drive bin now will stay there. Protection comes back by itself.':'Anything put in the Drive bin from CASE FILES, DRAFTS or the app backup folder is put back within about 5 minutes. To really delete a file, allow it here first.'}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;"><button class="btn btn-primary" id="files-toggle">${open?'Turn protection on now':'Allow deleting for 15 minutes'}</button>${link(f.cases,'Case files')}${link(f.drafts,'Drafts')}</div>`;
+    document.getElementById('files-toggle').addEventListener('click',()=>refreshFiles(!open));
+  }catch(e){ el.innerHTML='<div class="err">'+(e.message==='Unknown action'?'The office server needs the latest update.':'Could not load. Check your internet.')+'</div>'; }
 }
 /* ---------- Activity log: who added, changed or deleted what, and when ---------- */
 let activityLog = [];
@@ -697,7 +712,7 @@ async function refreshActivityLog(){
 function logText(e){
   const def=REGISTERS.find(r=>r.key===e.reg), show=(c,v)=>{ if(!v) return 'empty'; if(c&&c.type==='date') return fmtDate(v); if(c&&c.type==='clientRef'){ const x=getClient(v); return x?x.name:v; } if(c&&c.type==='caseRef'){ const x=getCase(v); return x?x.title:v; } return v; };
   const lines=(e.what||[]).map(w=>{ const c=def&&def.columns.find(x=>x.key===w.f); return w.f==='proceedings' ? (w.from&&w.to?`Proceeding changed: ${w.from} → ${w.to}`:w.to?`Proceeding added: ${w.to}`:`Proceeding deleted: ${w.from}`) : `${c?c.label:w.f}: ${show(c,w.from)} → ${show(c,w.to)}`; });
-  return {reg:def?def.label:e.reg==='staff'?'Staff PIN':e.reg, lines, when:new Date(e.at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true})};
+  return {reg:def?def.label:e.reg==='staff'?'Staff PIN':e.reg==='files'?'Google Drive':e.reg, lines, when:new Date(e.at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true})};
 }
 function renderActivityLog(){
   const q=document.getElementById('staff-log-search').value.trim().toLowerCase(), el=document.getElementById('staff-log-list');
@@ -934,7 +949,7 @@ const REGISTERS = [
       {key:'status', label:'Status', type:'select', options:['Pending','In Progress','Completed']},
       {key:'deadline', label:'Drafting Deadline', type:'date'},
       {key:'completedOn', label:'Date of Completion of Draft', type:'date'},
-      {key:'driveLink', label:'Google Drive Link', type:'url'},
+      {key:'draftDoc', label:'Draft Document', type:'folder'},
       {key:'remarks', label:'Remarks', type:'text'}
     ]
   },
@@ -1074,8 +1089,8 @@ function workItems(data, withAppointments) {
 
 function isLinkCol(c){ return c.type==='proceedings' || c.type==='folder'; } // shown, but not typed in
 function folderUrl(reg, row){ // Google Drive folder of a case, or the one folder for all legal notices
-  const u = reg==='cases' ? row.caseFile : (googleInfo.folders||{}).notices;
-  return /^https:\/\/drive\.google\.com\//.test(u||'') ? u : '';
+  const u = reg==='cases' ? row.caseFile : reg==='drafts' ? row.draftDoc||row.driveLink : (googleInfo.folders||{}).notices;
+  return /^https:\/\/(drive|docs)\.google\.com\//.test(u||'') ? u : '';
 }
 function regDef(key){ return REGISTERS.find(r=>r.key===key); }
 
@@ -1362,7 +1377,10 @@ function cellValueHtml(row, col){
   if(col.type==='date'){ return v?fmtDate(v):'<span class="muted">—</span>'; }
   if(col.type==='url'){ return v?`<a class="drive-link" href="${escapeHtml(v)}" target="_blank">Open ↗</a>`:'<span class="muted">—</span>'; }
   if(col.type==='select'){ return v?`<span class="status-pill ${statusPillClass(v)}">${escapeHtml(v)}</span>`:'<span class="muted">—</span>'; }
-  if(col.type==='folder'){ const u=folderUrl(col.key==='caseFile'?'cases':'notices', row); return u?`<a class="drive-link" href="${escapeHtml(u)}" target="_blank" rel="noopener">📁 Open folder</a>`:'<span class="muted">Being prepared</span>'; }
+  if(col.type==='folder'){
+    const reg={caseFile:'cases',draftDoc:'drafts',noticeFolder:'notices'}[col.key], u=folderUrl(reg,row);
+    return u?`<a class="drive-link" href="${escapeHtml(u)}" target="_blank" rel="noopener">${reg==='drafts'?'📄 Open draft':'📁 Open folder'}</a>`:`<span class="muted">${reg==='drafts'&&isDone('drafts',row)?'—':'Being prepared'}</span>`;
+  }
   if(col.type==='proceedings'){
     const list = Array.isArray(v) ? v : [];
     const label = list.length ? `📅 Proceedings (${list.length})` : '📅 Add proceeding';
@@ -1480,13 +1498,14 @@ function openRecord(reg, id){
   const cols=def.columns.filter(c=>!isLinkCol(c));
   document.getElementById('record-fields').innerHTML = cols.map(c=>`<div><label for="rec-${c.key}">${escapeHtml(c.label)}${c.required?' *':''}</label>${fieldInputHtml('rec-'+c.key, c, row?row[c.key]:undefined)}</div>`).join('');
   const links=[];
-  if((reg==='cases'||reg==='notices') && row && folderUrl(reg,row)) links.push(`<a class="btn btn-primary" target="_blank" rel="noopener" href="${escapeHtml(folderUrl(reg,row))}">📁 ${reg==='cases'?'Open case file':'Open Legal Notice folder'}</a>`);
+  if((reg==='cases'||reg==='notices'||reg==='drafts') && row && folderUrl(reg,row)) links.push(`<a class="btn btn-primary" target="_blank" rel="noopener" href="${escapeHtml(folderUrl(reg,row))}">📁 ${reg==='cases'?'Open case file':reg==='drafts'?'Open draft document':'Open Legal Notice folder'}</a>`);
   if(reg==='cases' && row){
     const cl=getClient(row.clientId); if(cl) links.push(`<button class="btn btn-ghost" data-open="clients|${escapeHtml(cl.id)}">Client: ${escapeHtml(cl.name)}${cl.phone?' · '+escapeHtml(cl.phone):''}</button>`);
     DB.pf.filter(p=>p.caseId===row.id).forEach(p=>links.push(`<button class="btn btn-ghost" data-open="pf|${escapeHtml(p.id)}">PF: ${escapeHtml(p.summoningFor)}${p.filingDate?' ✓':''}</button>`));
   }
   if(reg==='clients' && row) DB.cases.filter(c=>c.clientId===row.id).forEach(c=>links.push(`<button class="btn btn-ghost" data-open="cases|${escapeHtml(c.id)}">${escapeHtml(c.id)} — ${escapeHtml(c.title)}</button>`));
-  if(reg==='drafts' && row && /^https:\/\//.test(row.driveLink||'')) links.push(`<a class="btn btn-ghost" target="_blank" rel="noopener" href="${escapeHtml(row.driveLink)}">Open document</a>`);
+  if(reg==='drafts' && row){ const n=DB.notices.find(x=>x.draftId===row.id); if(n) links.push(`<button class="btn btn-ghost" data-open="notices|${escapeHtml(n.id)}">Legal notice: ${escapeHtml(n.sentTo||n.refNo||'open')}</button>`); }
+  if(reg==='notices' && row){ const d=DB.drafts.find(x=>x.id===row.draftId); if(d) links.push(`<button class="btn btn-ghost" data-open="drafts|${escapeHtml(d.id)}">Drafting entry${isDone('drafts',d)?' ✓':''}</button>`); }
   document.getElementById('record-extra').innerHTML = links.join(' ');
   if(reg==='notices'){
     const st=document.getElementById('rec-status'), box=k=>document.getElementById('rec-'+k).parentElement;
